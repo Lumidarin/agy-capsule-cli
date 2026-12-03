@@ -118,6 +118,26 @@ test('invalid settings edits and malformed JSON leave the file unchanged', t => 
   assert.equal(readFileSync(path, 'utf8'), '{broken');
 });
 
+test('pi preset and custom layout commands persist, validate and reset cleanly', t => {
+  const { dir, path } = setup(t);
+  const pi = settingsCommand(['set', 'mode', 'pi', 'cache', 'off', 'quota', 'off'], dir);
+  assert.equal(pi.settings.mode, 'pi');
+  assert.equal(pi.settings.cache, 'off');
+  assert.equal(pi.settings.quota, 'off');
+  assert.equal(pi.settings.layout, undefined);
+
+  const custom = settingsCommand(['layout', 'tokensIn,contextCompact|quota5h,model,effort'], dir);
+  assert.deepEqual(custom.settings.layout, [{ left: ['tokensIn', 'contextCompact'], right: ['quota5h', 'model', 'effort'] }]);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).layout, custom.settings.layout);
+
+  assert.throws(() => settingsCommand(['layout', 'notARealBlock|modelShort'], dir));
+  assert.throws(() => settingsCommand(['set', 'layout', 'missingPipe'], dir));
+
+  const cleared = settingsCommand(['layout', 'default'], dir);
+  assert.equal(cleared.settings.layout, undefined);
+  assert.equal('layout' in JSON.parse(readFileSync(path, 'utf8')), false);
+});
+
 test('default install registers /capsule-guide skill without creating .codex; --no-skill skips skill', t => {
   const { home, dir, path } = setup(t);
   const targetSkill = skillPath(home);

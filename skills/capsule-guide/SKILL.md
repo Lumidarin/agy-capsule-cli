@@ -27,10 +27,16 @@ If the user pastes a command from the web configurator (for example `/capsule-gu
 
 | Preset | Description |
 | --- | --- |
-| `standard` (default) | Full view: all 12 display items on |
-| `compact` | Minimal view: hides `Ctx`, `Cache`, cache %, and quota group name; keeps context %, capacity, 5h/weekly icons, quota %, and countdowns |
+| `standard` (default) | Full 2-row view: Row 1 shortcuts + model, Row 2 all 12 display items on |
+| `compact` | Minimal 2-row view: hides `Ctx`, `Cache`, cache %, and quota group name; keeps context %, capacity, 5h/weekly icons, quota %, and countdowns |
+| `pi` | Single-row merged pi-agent style: `↑in ↓out RcacheRead CHhit% used%/cap` on the left, `🕔 5h (reset) 📅 weekly (reset) model · effort` on the right |
 
-Switching presets resets `show.*` overrides to that preset while preserving `textColor` and alert styles (`context`, `cache`, `quota`).
+Switching presets resets `show.*` and custom `layout` overrides to that preset while preserving `textColor` and alert styles (`context`, `cache`, `quota`).
+
+### 1b. Custom ordered block layout (`layout`)
+
+You can customize block order and choose 1-row (merged) or 2-row layouts via `layout <left|right[;left|right]>` or `set layout <spec>` (use `layout default` to clear). Available blocks:
+`shortcuts`, `model`, `effort`, `tokensIn`, `tokensOut`, `cacheRead`, `contextLabel`, `context`, `capacity`, `contextCompact`, `cacheLabel`, `cache`, `cacheCompact`, `quotaGroup`, `quota5hIcon`, `quota5h`, `reset5h`, `quotaWeeklyIcon`, `quotaWeekly`, `resetWeekly`.
 
 ### 2. Flat per-item visibility (`show.*`, 12 independent switches)
 
@@ -76,7 +82,9 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 ```text
 node "<helper>" show
 node "<helper>" mode compact
+node "<helper>" mode pi
 node "<helper>" mode standard
+node "<helper>" layout "tokensIn,tokensOut,cacheRead,cacheCompact,contextCompact|quota5hIcon,quota5h,reset5h,quotaWeeklyIcon,quotaWeekly,resetWeekly,model,effort"
 node "<helper>" enable cache cacheLabel
 node "<helper>" disable quota5hIcon quotaWeeklyIcon resetWeekly
 node "<helper>" set textColor fixed

@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  renderStatusline, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
-  DEFAULT_SETTINGS, MODES, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth,
+  renderStatusline, renderOutput, renderLayoutRows, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
+  DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth,
+  shortModelName, formatCompactTokens, parseLayoutSpec, formatLayoutSpec,
 } from '../cli/statusline.mjs';
 import { configure } from '../cli/install.mjs';
 
@@ -454,5 +455,53 @@ test('interactive configurator page, installation guide and release workflows ex
   for (const key of ['context', 'cache', 'quota', 'textColor']) {
     assert.ok(html.includes(`data-select="${key}"`), `configurator missing selector for ${key}`);
   }
-  assert.ok(html.includes('data-view="edit"') && html.includes('data-view="preview"'));
+  assert.ok(html.includes('id="dark-preview"') && html.includes('id="light-editor"') && html.includes('id="block-pool"'));
+  assert.ok(html.includes('data-preset="pi"') && html.includes('data-rows="1"') && html.includes('data-rows="2"'));
+});
+
+test('pi preset renders single-row merged layout with full model name, token stats and zero dots when alerts off', () => {
+  const payload = {
+    model: { id: 'gemini-neon', display_name: 'Gemini 4 Neon (Medium)', effort: 'medium' },
+    agent_state: 'idle',
+    terminal_width: 120,
+    context_window: {
+      total_input_tokens: 27000,
+      total_output_tokens: 8500,
+      used_percentage: 2.4,
+      context_window_size: 1048576,
+      current_usage: { input_tokens: 70, cache_read_input_tokens: 9930 },
+    },
+    quota: {
+      'gemini-5h': { remaining_fraction: 1.0, reset_in_seconds: 18060 },
+      'gemini-weekly': { remaining_fraction: 1.0, reset_in_seconds: 604800 },
+    },
+  };
+  const out = renderOutput(payload, {
+    now,
+    sessionCacheReadTokens: 483000,
+    settings: { mode: 'pi', context: 'text', cache: 'off', quota: 'off' },
+  });
+  const lines = out.trimEnd().split('\n');
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].startsWith('↑27k ↓8.5k R483k CH99.3% 2.4%/1.0M'));
+  assert.ok(lines[0].endsWith('🕔 100% (5h 1m) 📅 100% (7d 0h) Gemini 4 Neon · medium'));
+  assert.doesNotMatch(lines[0], /shortcuts|●/);
+  assert.equal(displayWidth(lines[0]), 118);
+  assert.equal(formatCompactTokens(8500), '8.5k');
+  assert.equal(formatCompactTokens(27000), '27k');
+  assert.equal(formatCompactTokens(483000), '483k');
+});
+
+test('custom layout supports arbitrary block ordering, 1/2 rows and graceful narrow clipping', () => {
+  const layout = parseLayoutSpec('contextCompact,tokensIn|model,effort,quota5h');
+  assert.equal(formatLayoutSpec(layout), 'contextCompact,tokensIn|model,effort,quota5h');
+  const p = { ...samples.cachedResponse, terminal_width: 100 };
+  const rows = renderLayoutRows(p, { now, settings: { layout, cache: 'off', quota: 'off' } });
+  assert.equal(rows.length, 1);
+  assert.ok(rows[0].startsWith('1.5%/1.0M ↑15k'));
+  assert.ok(rows[0].endsWith('Gemini 4 Hydrogen · medium 97%'));
+  assert.equal(displayWidth(rows[0]), 98);
+
+  const narrow = renderLayoutRows({ ...p, terminal_width: 24 }, { now, settings: { layout, cache: 'off', quota: 'off' } });
+  assert.ok(displayWidth(narrow[0]) <= 22);
 });

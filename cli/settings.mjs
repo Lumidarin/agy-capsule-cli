@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_SETTINGS, MODES, SHOW_KEYS, TEXT_COLOR_MODES, normalizeSettings } from './statusline.mjs';
+import { DEFAULT_SETTINGS, MODES, SHOW_KEYS, TEXT_COLOR_MODES, normalizeSettings, parseLayoutSpec } from './statusline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ALERT_KEYS = ['context', 'cache', 'quota'];
@@ -67,7 +67,9 @@ export const USAGE = [
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|plain),',
-  '                                    alerts (context|cache|quota), or show.<item> (on|off)',
+  '                                    alerts (context|cache|quota), show.<item> (on|off),',
+  '                                    or layout (<left|right[;left|right]>|default)',
+  '  layout <spec|default>             Set custom block order & 1/2-row layout',
   '  reset                             Restore default mode, visibility and alerts',
 ].join('\n');
 
@@ -107,10 +109,11 @@ function computeDefaultsUsed(raw, effective) {
       }
     }
   }
+  if (raw.layout !== undefined && raw.layout !== null && !effective.layout) used.push('layout');
   return used;
 }
 
-function persistSettings(raw, mode, textColor, alerts, show) {
+function persistSettings(raw, mode, textColor, alerts, show, layout) {
   const next = { ...raw, mode, ...alerts };
   for (const legacy of ['compact', 'contextLabel', 'cacheLabel', 'quota5hLabel', 'quotaWeeklyLabel']) {
     delete next[legacy];
@@ -118,8 +121,10 @@ function persistSettings(raw, mode, textColor, alerts, show) {
   if (textColor !== DEFAULT_SETTINGS.textColor) next.textColor = textColor;
   else delete next.textColor;
   const overrides = computeOverrides(mode, show);
-  if (Object.keys(overrides).length) next.show = overrides;
+  if (Object.keys(overrides).length && !layout) next.show = overrides;
   else delete next.show;
+  if (layout) next.layout = layout;
+  else delete next.layout;
   return next;
 }
 
@@ -144,6 +149,15 @@ export function settingsCommand(args = [], directory = here) {
   let textColor = effective.textColor;
   const alerts = { context: effective.context, cache: effective.cache, quota: effective.quota };
   let show = { ...effective.show };
+  let layout = effective.layout ? effective.layout.map(r => ({ left: [...r.left], right: [...r.right] })) : null;
+
+  const parseLayoutArg = value => {
+    const lower = String(value || '').toLowerCase();
+    if (['none', 'default', 'reset', 'off'].includes(lower)) return null;
+    const parsed = parseLayoutSpec(value);
+    if (!parsed) throw new Error('layout: expected left,items|right,items (1 or 2 rows separated by ;) or default');
+    return parsed;
+  };
 
   if (action === 'reset' && !rest.length) {
     mode = DEFAULT_SETTINGS.mode;
@@ -152,11 +166,15 @@ export function settingsCommand(args = [], directory = here) {
     alerts.cache = DEFAULT_SETTINGS.cache;
     alerts.quota = DEFAULT_SETTINGS.quota;
     show = { ...MODES[mode] };
+    layout = null;
   } else if ((action === 'mode' || action === 'preset') && rest.length === 1) {
     const target = rest[0];
     if (!Object.hasOwn(MODES, target)) throw new Error(`mode: choose ${MODE_NAMES.join(', ')}`);
     mode = target;
     show = { ...MODES[mode] };
+    layout = null;
+  } else if (action === 'layout' && rest.length === 1) {
+    layout = parseLayoutArg(rest[0]);
   } else if ((action === 'enable' || action === 'disable') && rest.length) {
     const flag = action === 'enable';
     for (const item of rest) {
@@ -172,6 +190,9 @@ export function settingsCommand(args = [], directory = here) {
         if (!Object.hasOwn(MODES, value)) throw new Error(`mode: choose ${MODE_NAMES.join(', ')}`);
         mode = value;
         show = { ...MODES[mode] };
+        layout = null;
+      } else if (lowerKey === 'layout') {
+        layout = parseLayoutArg(value);
       } else if (['textcolor', 'text-color', 'text_color'].includes(lowerKey)) {
         const parsed = TEXT_COLOR_ALIASES[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`textColor: choose ${TEXT_COLOR_MODES.join(', ')}`);
@@ -194,7 +215,7 @@ export function settingsCommand(args = [], directory = here) {
     throw new Error(USAGE);
   }
 
-  const next = persistSettings(raw, mode, textColor, alerts, show);
+  const next = persistSettings(raw, mode, textColor, alerts, show, layout);
   writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
   const saved = normalizeSettings(JSON.parse(readFileSync(path, 'utf8')));
   return {
