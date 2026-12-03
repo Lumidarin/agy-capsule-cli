@@ -160,7 +160,8 @@
     gap: 2ch;
     min-height: 1.75em;
   }
-  .editor-row.is-meta-row { color: rgb(91, 107, 115); }
+  .terminal.dark .editor-row.is-meta-row { color: rgb(185, 195, 208); }
+  .terminal.light .editor-row.is-meta-row { color: rgb(91, 107, 115); }
   .zone {
     display: inline-flex;
     align-items: baseline;
@@ -172,13 +173,13 @@
     transition: background .15s, outline-color .15s;
   }
   .zone.right { justify-content: flex-end; }
-  body.is-dragging .zone {
+  body.is-dragging .terminal.light .zone {
     min-width: 6ch;
     outline: 1px dashed rgba(76, 98, 107, 0.36);
     outline-offset: 2px;
     background: rgba(76, 98, 107, 0.04);
   }
-  body.is-dragging .zone.drag-over {
+  body.is-dragging .terminal.light .zone.drag-over {
     outline-color: var(--accent);
     background: rgba(76, 98, 107, 0.11);
   }
@@ -403,7 +404,7 @@
     </div>
 
     <div class="terminals">
-      <div class="terminal dark" id="dark-preview"><pre></pre></div>
+      <div class="terminal dark" id="dark-preview"></div>
       <div class="terminal light" id="light-editor"></div>
     </div>
 
@@ -846,7 +847,7 @@ function renderDarkPreview() {
   const width = Math.max(1, termWidth - 2);
   const baseColor = state.textColor === 'fixed' ? PALETTES.dark.body : state.textColor === 'muted' ? PALETTES.dark.muted : null;
 
-  const lines = state.layout.map(row => {
+  const rowsHtml = state.layout.map(row => {
     const allIds = [...row.left, ...row.right];
     const isPureMeta = state.layout.length > 1 && allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
     let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true };
@@ -860,34 +861,32 @@ function renderDarkPreview() {
     if (!fits()) { opts = { ...opts, withShortcuts: false }; leftItems = buildSideItems(row.left, d, opts); rightItems = buildSideItems(row.right, d, opts); lp = leftItems.map(i => i.plain).join(' '); rp = rightItems.map(i => i.plain).join(' '); }
     if (!fits()) { opts = { ...opts, withQuotaGroup: false }; leftItems = buildSideItems(row.left, d, opts); rightItems = buildSideItems(row.right, d, opts); lp = leftItems.map(i => i.plain).join(' '); rp = rightItems.map(i => i.plain).join(' '); }
 
-    let lh = leftItems.map(i => i.html).join(' ');
-    let rh = rightItems.map(i => i.html).join(' ');
-    let lw = displayWidth(lp);
-    let rw = displayWidth(rp);
+    let leftInner = leftItems.map(i => `<span>${i.html}</span>`).join('');
+    let rightInner = rightItems.map(i => `<span>${i.html}</span>`).join('');
     if (!fits()) {
+      let lw = displayWidth(lp);
+      let rw = displayWidth(rp);
       if (rp) {
         lp = clipText(lp, Math.max(0, width - rw - 1));
         lw = displayWidth(lp);
-        lh = esc(lp);
+        leftInner = `<span>${esc(lp)}</span>`;
         if (lw + (lw ? 1 : 0) + rw > width) {
           rp = clipText(rp, Math.max(1, width - lw - (lw ? 1 : 0)));
-          rw = displayWidth(rp);
-          rh = esc(rp);
+          rightInner = `<span>${esc(rp)}</span>`;
         }
       } else {
         lp = clipText(lp, width);
-        lw = displayWidth(lp);
-        lh = esc(lp);
+        leftInner = `<span>${esc(lp)}</span>`;
       }
     }
-    if (!lp && !rp) return `<span class="empty-hint">${esc(I18N[lang].emptyLine)}</span>`;
-    const pad = rw > 0 ? ' '.repeat(Math.max(0, width - lw - rw)) : '';
-    if (isPureMeta) return `<span style="color:${PALETTES.dark.muted}">${esc(lp + pad + rp)}</span>`;
-    const rowHtml = lh + pad + rh;
-    return baseColor ? `<span style="color:${baseColor}">${rowHtml}</span>` : rowHtml;
-  });
+    if (!lp && !rp) {
+      return `<div class="editor-row"><span class="empty-hint">${esc(I18N[lang].emptyLine)}</span></div>`;
+    }
+    const rowStyle = isPureMeta ? '' : (baseColor ? ` style="color:${baseColor}"` : '');
+    return `<div class="editor-row${isPureMeta ? ' is-meta-row' : ''}"${rowStyle}><div class="zone left">${leftInner}</div><div class="zone right">${rightInner}</div></div>`;
+  }).join('');
 
-  document.querySelector('#dark-preview pre').innerHTML = lines.join('\n');
+  document.getElementById('dark-preview').innerHTML = `<div class="editor-rows" style="width:${width}ch">${rowsHtml}</div>`;
 }
 
 function renderLightEditor() {
