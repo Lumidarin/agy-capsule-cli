@@ -520,7 +520,7 @@ test('pi preset hides zero/empty token and cache blocks on a new conversation, k
   assert.doesNotMatch(lines[0], /↑|↓|R--|CH--|●/);
   assert.ok(lines[0].endsWith('🕔 100% (5h 1m) 📅 100% (7d 0h) Gemini 4 Hydrogen · high'));
 
-  // Empty current_usage (0 input + 0 cached) also omits R0 and CH--.
+  // Empty current_usage (0 input + 0 cached) after a turn shows R0 while omitting CH--.
   const emptyUsage = renderOutput({
     ...newChat,
     context_window: {
@@ -531,23 +531,28 @@ test('pi preset hides zero/empty token and cache blocks on a new conversation, k
       current_usage: { input_tokens: 0, cache_read_input_tokens: 0 },
     },
   }, { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } }).trimEnd();
-  assert.ok(emptyUsage.startsWith('↑1.2k ↓50 0.1%/1.0M '));
-  assert.doesNotMatch(emptyUsage, /R0|R--|CH--/);
+  assert.ok(emptyUsage.startsWith('↑1.2k ↓50 R0 0.1%/1.0M '));
+  assert.doesNotMatch(emptyUsage, /R--|CH--/);
 
-  // First response with uncached input keeps ↑/↓ and CH0.0% while hiding R0.
+  // First response with uncached input shows R0 and CH0.0%.
   const firstTurn = renderOutput(
     { ...samples.firstResponse, terminal_width: 120 },
     { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } },
   ).trimEnd();
-  assert.ok(firstTurn.startsWith('↑15k ↓33 CH0.0% 1.4%/1.0M '));
-  assert.doesNotMatch(firstTurn, /R0|R--/);
+  assert.ok(firstTurn.startsWith('↑15k ↓33 R0 CH0.0% 1.4%/1.0M '));
+  assert.doesNotMatch(firstTurn, /R--/);
 
-  // Authenticating/initial payload with context_window_size === 0 hides contextCompact as well.
-  const noWindow = renderOutput(
-    samples.initial,
-    { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } },
+  // Stale 0 in SQLite does not hide a live non-zero turn cache read.
+  const staleDb = renderOutput(
+    { ...samples.cachedResponse, terminal_width: 120 },
+    { now, sessionCacheReadTokens: 0, settings: { mode: 'pi', cache: 'off', quota: 'off' } },
   ).trimEnd();
-  assert.doesNotMatch(noWindow, /↑|↓|R--|CH--|0\.0%|\/--/);
+  assert.ok(staleDb.startsWith('↑15k ↓67 R8.5k CH79.6% 1.5%/1.0M '));
+
+  // Startup payloads (authenticating, window size 0, or quota not yet loaded) emit empty output.
+  assert.equal(renderOutput(samples.initial, { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } }), '');
+  assert.equal(renderOutput({ ...newChat, quota: undefined }, { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } }), '');
+  assert.equal(renderOutput({ ...newChat, context_window: { ...newChat.context_window, context_window_size: 0 } }, { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } }), '');
 });
 
 test('custom layout supports arbitrary block ordering, 1/2 rows and graceful narrow clipping', () => {

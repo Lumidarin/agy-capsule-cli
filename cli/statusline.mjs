@@ -663,10 +663,25 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
     cacheHit = input !== null && cached !== null && input + cached > 0
       ? `${(cached / (input + cached) * 100).toFixed(1)}%` : '--';
   }
-  const cacheReadVal = number(sessionCacheReadTokens) ?? number(usage?.cache_read_input_tokens);
+  const dbCacheRead = number(sessionCacheReadTokens);
+  const turnCacheRead = number(usage?.cache_read_input_tokens);
+  const cacheReadVal = dbCacheRead !== null && turnCacheRead !== null
+    ? Math.max(dbCacheRead, turnCacheRead)
+    : dbCacheRead ?? turnCacheRead;
   const totalIn = number(context.total_input_tokens);
   const totalOut = number(context.total_output_tokens);
   const { selected, b5h, bWeekly } = selectedQuotaBuckets(p.quota, p.model);
+  const allLayoutIds = layout.flatMap(r => [...r.left, ...r.right]);
+  const wantsWindow = allLayoutIds.some(id => id === 'contextCompact' || id === 'capacity');
+  const wantsQuota = allLayoutIds.some(id => QUOTA_BLOCKS.has(id));
+  const hasQuotaPayload = Boolean(p.quota && typeof p.quota === 'object' && Object.keys(p.quota).length > 0);
+  if (
+    p.agent_state === 'authenticating' ||
+    (wantsWindow && !size) ||
+    (wantsQuota && selected && !hasQuotaPayload)
+  ) {
+    return [];
+  }
   const effortText = label(p.model?.effort);
   const useColor = color && prefs.textColor !== 'plain';
   const baseTone = prefs.textColor === 'fixed' ? 'body' : prefs.textColor === 'muted' ? 'muted' : null;
@@ -710,7 +725,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: text, colored: text };
       }
       case 'cacheRead': {
-        if (!cacheReadVal) return null;
+        if (cacheReadVal === null) return null;
+        if (cacheReadVal === 0 && !totalIn && !totalOut) return null;
         const text = `R${formatCompactTokens(cacheReadVal)}`;
         return { id, plain: text, colored: text };
       }
@@ -881,7 +897,7 @@ export function renderOutput(payload = {}, { now = Date.now(), color = false, la
   const prefs = normalizeSettings(settings);
   if (prefs.layout || prefs.mode === 'pi') {
     const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings: prefs, theme });
-    return rows.join('\n') + '\n';
+    return rows.length ? rows.join('\n') + '\n' : '';
   }
   const modelLine = renderModelLine(payload, color, theme, prefs.textColor);
   const statusLine = renderStatusline(payload, { now, color, lastResponseAtMs, settings: prefs, theme });
