@@ -492,6 +492,64 @@ test('pi preset renders single-row merged layout with full model name, token sta
   assert.equal(formatCompactTokens(483000), '483k');
 });
 
+test('pi preset hides zero/empty token and cache blocks on a new conversation, keeping contextCompact', () => {
+  const newChat = {
+    model: { id: 'gemini-hydrogen', display_name: 'Gemini 4 Hydrogen (High)', effort: 'high' },
+    agent_state: 'idle',
+    terminal_width: 120,
+    context_window: {
+      total_input_tokens: 0,
+      total_output_tokens: 0,
+      used_percentage: 0,
+      context_window_size: 1048576,
+      current_usage: null,
+    },
+    quota: {
+      'gemini-5h': { remaining_fraction: 1.0, reset_in_seconds: 18060 },
+      'gemini-weekly': { remaining_fraction: 1.0, reset_in_seconds: 604800 },
+    },
+  };
+  const out = renderOutput(newChat, {
+    now,
+    sessionCacheReadTokens: null,
+    settings: { mode: 'pi', context: 'text', cache: 'dot', quota: 'off' },
+  });
+  const lines = out.trimEnd().split('\n');
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].startsWith('0.0%/1.0M '));
+  assert.doesNotMatch(lines[0], /↑|↓|R--|CH--|●/);
+  assert.ok(lines[0].endsWith('🕔 100% (5h 1m) 📅 100% (7d 0h) Gemini 4 Hydrogen · high'));
+
+  // Empty current_usage (0 input + 0 cached) also omits R0 and CH--.
+  const emptyUsage = renderOutput({
+    ...newChat,
+    context_window: {
+      ...newChat.context_window,
+      total_input_tokens: 1200,
+      total_output_tokens: 50,
+      used_percentage: 0.1,
+      current_usage: { input_tokens: 0, cache_read_input_tokens: 0 },
+    },
+  }, { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } }).trimEnd();
+  assert.ok(emptyUsage.startsWith('↑1.2k ↓50 0.1%/1.0M '));
+  assert.doesNotMatch(emptyUsage, /R0|R--|CH--/);
+
+  // First response with uncached input keeps ↑/↓ and CH0.0% while hiding R0.
+  const firstTurn = renderOutput(
+    { ...samples.firstResponse, terminal_width: 120 },
+    { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } },
+  ).trimEnd();
+  assert.ok(firstTurn.startsWith('↑15k ↓33 CH0.0% 1.4%/1.0M '));
+  assert.doesNotMatch(firstTurn, /R0|R--/);
+
+  // Authenticating/initial payload with context_window_size === 0 hides contextCompact as well.
+  const noWindow = renderOutput(
+    samples.initial,
+    { now, settings: { mode: 'pi', cache: 'off', quota: 'off' } },
+  ).trimEnd();
+  assert.doesNotMatch(noWindow, /↑|↓|R--|CH--|0\.0%|\/--/);
+});
+
 test('custom layout supports arbitrary block ordering, 1/2 rows and graceful narrow clipping', () => {
   const layout = parseLayoutSpec('contextCompact,tokensIn|model,effort,quota5h');
   assert.equal(formatLayoutSpec(layout), 'contextCompact,tokensIn|model,effort,quota5h');

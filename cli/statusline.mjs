@@ -700,14 +700,17 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: text, colored: text };
       }
       case 'tokensIn': {
+        if (!totalIn) return null;
         const text = `↑${formatCompactTokens(totalIn)}`;
         return { id, plain: text, colored: text };
       }
       case 'tokensOut': {
+        if (!totalOut) return null;
         const text = `↓${formatCompactTokens(totalOut)}`;
         return { id, plain: text, colored: text };
       }
       case 'cacheRead': {
+        if (!cacheReadVal) return null;
         const text = `R${formatCompactTokens(cacheReadVal)}`;
         return { id, plain: text, colored: text };
       }
@@ -723,6 +726,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: capStr, colored: capStr };
       }
       case 'contextCompact': {
+        if (!size) return null;
         const plain = `${pct}/${capRaw}`;
         const pctColored = useColor && prefs.context === 'text' && percentage !== null && percentage >= 75
           ? tint(pct, percentage >= 90 ? 'red' : 'amber', theme) : pct;
@@ -739,8 +743,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: cacheHit, colored };
       }
       case 'cacheCompact': {
-        const val = cacheHit ?? '--';
-        const plain = `CH${val}`;
+        if (cacheHit === null || cacheHit === '--') return null;
+        const plain = `CH${cacheHit}`;
         const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint(plain, cacheTone, theme) : plain;
         return { id, plain, colored };
       }
