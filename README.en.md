@@ -28,7 +28,7 @@ Restart `agy` afterwards. To update, pull and re-run `node cli/install.mjs` (set
 
 ## Customize
 
-You can change: which blocks show, their order and 1/2-row layout, each block's style, context/cache/quota alert style and yellow/red thresholds, the quota marker (🕔📅 / 伍周 / 5h wk), and body text color.
+You can change: which blocks show, their order and 1/2-row layout, each block's style, context/cache/quota alert style and yellow/red thresholds, the quota marker (🕔📅 / 伍周 / 5h wk), the countdown format (4h13m / 4h 13m), and body text color.
 
 - **Web Configurator**: the easiest way, see above.
 - **Natural language**: `/capsule-guide compact mode`, `/capsule-guide hide icons and weekly reset`.

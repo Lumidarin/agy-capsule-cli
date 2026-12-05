@@ -167,7 +167,11 @@ test('quota marker switches between emoji, Chinese and letters, persists sparsel
   const before = readFileSync(path);
   assert.throws(() => settingsCommand(['set', 'quotaMark', 'klingon'], dir));
   assert.deepEqual(readFileSync(path), before);
+  assert.equal(settingsCommand(['set', 'countdownStyle', 'spaced'], dir).settings.countdownStyle, 'spaced');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).countdownStyle, 'spaced');
+  assert.throws(() => settingsCommand(['set', 'countdownStyle', 'wide'], dir));
   assert.equal(settingsCommand(['reset'], dir).settings.quotaMark, 'emoji');
+  assert.equal('countdownStyle' in JSON.parse(readFileSync(path, 'utf8')), false);
   assert.equal('quotaMark' in JSON.parse(readFileSync(path, 'utf8')), false);
 });
 

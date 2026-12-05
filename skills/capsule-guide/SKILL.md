@@ -71,6 +71,10 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 
 The marker in front of the 5h and weekly quota: `emoji` (default) `🕔` / `📅`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
 
+### 3c. Countdown format (`countdownStyle`)
+
+The quota reset countdown: `tight` (default) `97%(4h13m)`; `spaced` `97%(4h 13m)`. Example: `node "<helper>" set countdownStyle spaced`.
+
 ### 4. Alert modes
 
 | Display | Key | Allowed values | Default |
