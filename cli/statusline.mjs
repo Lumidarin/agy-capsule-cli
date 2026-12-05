@@ -3,7 +3,7 @@
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { CACHE_BLOCKS, effectiveLayout, fallbackStatusline, normalizeSettings, renderOutput } from './render.mjs';
 
@@ -238,4 +238,7 @@ export async function main() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+// Node reports this module by its real path; argv[1] may go through a symlink
+// (macOS /var -> /private/var, npm bin links), so compare real paths.
+const isEntry = () => { try { return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (process.argv[1] && isEntry()) await main();
