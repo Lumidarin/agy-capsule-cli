@@ -77,7 +77,8 @@ export const USAGE = [
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|plain),',
   '                                    quotaMark (emoji|zh|en: 🕔📅 / 伍周 / 5h wk),',
-  '                                    countdownStyle (tight|spaced: 4h13m / 4h 13m),',
+  '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
+  '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
   '                                    alerts (context|cache|quota), show.<item> (on|off),',
   '                                    thresholds cacheAmber|cacheRed (minutes, 1-999),',
   '                                    contextAmber|contextRed (used %, 1-100),',
@@ -239,7 +240,10 @@ export function settingsCommand(args = [], directory = here) {
         if (!parsed) throw new Error(`quotaMark: choose ${Object.keys(QUOTA_MARKS).join(', ')}`);
         quotaMark = parsed;
       } else if (['countdownstyle', 'countdown-style', 'countdown_style', 'countdown'].includes(lowerKey)) {
-        const parsed = { tight: 'tight', nospace: 'tight', spaced: 'spaced', space: 'spaced' }[String(value || '').toLowerCase()];
+        const parsed = {
+          tight: 'tight', nospace: 'tight', spaced: 'spaced', space: 'spaced',
+          zhtight: 'zhTight', zh: 'zhTight', 'zh-tight': 'zhTight', zhspaced: 'zhSpaced', 'zh-spaced': 'zhSpaced',
+        }[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`countdownStyle: choose ${COUNTDOWN_STYLES.join(', ')}`);
         countdownStyle = parsed;
       } else if (ALERT_KEYS.includes(key)) {
