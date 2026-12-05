@@ -21,7 +21,7 @@
     --hover-wash: rgba(76, 98, 107, 0.07);
     --radius: 12px;
     --ctrl-h: 32px;
-    --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
+    --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, 'PingFang SC', 'Microsoft YaHei', monospace;
   }
   * { box-sizing: border-box; }
   body {
@@ -336,7 +336,7 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
   }
   .pool-title {
     font-size: 12.5px;
@@ -348,19 +348,20 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--border);
     color: var(--muted);
-    font-size: 10.5px;
-    font-weight: 600;
+    font-size: 9.5px;
+    font-weight: 500;
     line-height: 1;
+    opacity: 0.72;
     cursor: default;
     outline: none;
-    transition: color .15s, border-color .15s;
+    transition: color .15s, border-color .15s, opacity .15s;
   }
-  .help:hover, .help:focus-visible { color: var(--text); border-color: var(--accent-border); }
+  .help:hover, .help:focus-visible { color: var(--text); border-color: var(--accent-border); opacity: 1; }
   .help-tip {
     position: absolute;
     left: -8px;
@@ -455,6 +456,7 @@
     color: var(--text);
     white-space: nowrap;
   }
+  .style-item > .help { margin-left: -3px; }
 
   .thresh-group {
     display: inline-flex;
@@ -639,9 +641,12 @@
         </div>
       </div>
       <span class="bar-sep" aria-hidden="true"></span>
-      <div class="pill-group" role="group" aria-label="Rows" id="rows-group">
-        <button class="pill-btn active" data-rows="1" data-i18n="rowSingle">单行</button>
-        <button class="pill-btn" data-rows="2" data-i18n="rowDouble">双行</button>
+      <div class="style-item">
+        <span data-i18n="rowsLabel">行数</span>
+        <div class="pill-group" role="group" aria-label="Rows" id="rows-group">
+          <button class="pill-btn active" data-rows="1" data-i18n="rowSingle">单行</button>
+          <button class="pill-btn" data-rows="2" data-i18n="rowDouble">双行</button>
+        </div>
       </div>
       <span class="bar-sep" aria-hidden="true"></span>
       <div class="style-item">
@@ -705,7 +710,6 @@ const R = window.CapsuleRender;
 const W5 = ['quota5hIcon', 'quota5h', 'reset5h'];
 const WK = ['quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly'];
 const GROUPS = {
-  shortcuts:   { side: 'left',  row: 0, zh: '快捷键提示', en: 'Shortcuts', variants: { _: ['shortcuts'] } },
   model:       { side: 'right', row: 0, zh: '模型', en: 'Model', variants: { full: ['model', 'effort'], name: ['model'] } },
   tokens:      { side: 'left',  row: 1, zh: 'Token 用量', en: 'Tokens', variants: { both: ['tokensIn', 'tokensOut'], in: ['tokensIn'], out: ['tokensOut'] } },
   cacheRead:   { side: 'left',  row: 1, zh: '缓存读取', en: 'Cache Read', variants: { _: ['cacheRead'] } },
@@ -718,6 +722,7 @@ const GROUPS = {
     full: W5, pct: [W5[0], W5[1]] } },
   quotaWeekly: { side: 'right', row: 1, zh: '周额度', en: 'Weekly Quota', variants: {
     full: WK, pct: [WK[0], WK[1]] } },
+  shortcuts:   { side: 'left',  row: 0, zh: '快捷键提示', en: 'Shortcuts', variants: { _: ['shortcuts'] } },
 };
 const GROUP_ORDER = Object.keys(GROUPS);
 const META_GROUPS = new Set(['shortcuts', 'model']);
@@ -833,7 +838,7 @@ const I18N = {
   zh: {
     presetLabel: '预设',
     presetTip: '仅切换组件布局，不影响提醒方式、阈值与样式设置。',
-    rowSingle: '单行', rowDouble: '双行',
+    rowsLabel: '行数', rowSingle: '单行', rowDouble: '双行',
     widthLabel: '终端宽度',
     themeToDark: '切换深色预览', themeToLight: '切换浅色预览', langSwitch: 'Switch to English',
     demoAuto: '自动', demoNormal: '正常', demoYellow: '黄', demoRed: '红',
@@ -863,7 +868,7 @@ const I18N = {
   en: {
     presetLabel: 'Presets',
     presetTip: 'Only changes the block layout; alerts, thresholds, and styles stay unchanged.',
-    rowSingle: 'Single Row', rowDouble: 'Two Rows',
+    rowsLabel: 'Rows', rowSingle: 'Single Row', rowDouble: 'Two Rows',
     widthLabel: 'Width',
     themeToDark: 'Switch to dark preview', themeToLight: 'Switch to light preview', langSwitch: '切换为中文',
     demoAuto: 'Auto', demoNormal: 'Normal', demoYellow: 'Amber', demoRed: 'Red',
@@ -1178,7 +1183,7 @@ function renderEditorSettingsHtml(g) {
   } else if (kind === 'quota') {
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaAlert)}</span>${pills('quota', [['dot', t.optDot], ['text', t.optText], ['off', t.optOff]])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaThresh)}</span>${thresh('quotaAmber', 'quotaRed', t.unitLeft)}</div>`);
-    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['emoji', '🕔 📅'], ['zh', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['emoji', '🕔 📅'], ['zh', '伍周'], ['zhSpaced', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.countdownLabel)}</span>${pills('countdownStyle', [['tight', '4h13m'], ['spaced', '4h 13m'], ['zhTight', '4时13分'], ['zhSpaced', '4时 13分']])}</div>`);
   }
   return `<div class="vm-settings">${rows.join('')}</div>`;

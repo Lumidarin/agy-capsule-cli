@@ -98,7 +98,7 @@ const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'p
 // Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
 function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
 // Markers in front of the 5h and weekly quota: [5h, weekly].
-const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
+const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], zhSpaced: ['伍', '周'], en: ['5h', 'wk'] });
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
 // Terminal palette: follow AGY / the OS ('auto'), or force one.
 const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
@@ -554,7 +554,7 @@ function renderAtom(f, id, prevId, opts) {
     case 'quota5h': {
       if (!opts.withQuotaValue || !f.b5h) return null;
       const { text, tone } = quotaValue(f.b5h);
-      return piece(id, text, tone);
+      return piece(id, text, tone, prevId === 'quota5hIcon' && prefs.quotaMark === 'zh');
     }
     case 'reset5h': {
       if (!opts.withCountdown || !f.b5h) return null;
@@ -567,7 +567,7 @@ function renderAtom(f, id, prevId, opts) {
     case 'quotaWeekly': {
       if (!opts.withQuotaValue || !f.bWeekly) return null;
       const { text, tone } = quotaValue(f.bWeekly);
-      return piece(id, text, tone);
+      return piece(id, text, tone, prevId === 'quotaWeeklyIcon' && prefs.quotaMark === 'zh');
     }
     case 'resetWeekly': {
       if (!opts.withCountdown || !f.bWeekly) return null;

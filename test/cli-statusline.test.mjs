@@ -276,12 +276,12 @@ test('custom thresholds move cache and context yellow/red points; invalid values
 test('quota marker setting replaces the 5h/weekly emoji in both renderers', () => {
   const p = structuredClone(samples.cachedResponse);
   p.terminal_width = 160;
-  for (const [mark, a, b] of [['zh', '伍', '周'], ['en', '5h', 'wk']]) {
+  for (const [mark, a, b, sep] of [['zh', '伍', '周', ''], ['zhSpaced', '伍', '周', ' '], ['en', '5h', 'wk', ' ']]) {
     const legacy = renderStatusline(p, { now, settings: { quotaMark: mark } });
-    assert.ok(legacy.includes(`${a} 97%`) && legacy.includes(`${b} 19%`), legacy);
+    assert.ok(legacy.includes(`${a}${sep}97%`) && legacy.includes(`${b}${sep}19%`), legacy);
     assert.doesNotMatch(legacy, /🕔|📅/);
     const pi = renderOutput(p, { now, settings: { mode: 'pi', quotaMark: mark } });
-    assert.ok(pi.includes(`${a} 97%`) && pi.includes(`${b} 19%`), pi);
+    assert.ok(pi.includes(`${a}${sep}97%`) && pi.includes(`${b}${sep}19%`), pi);
   }
   assert.equal(normalizeSettings({ quotaMark: 'nope' }).quotaMark, 'emoji');
   const spaced = renderStatusline(p, { now, settings: { countdownStyle: 'spaced' } });

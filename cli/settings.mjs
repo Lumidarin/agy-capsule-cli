@@ -79,7 +79,7 @@ export const USAGE = [
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|faint|plain),',
-  '                                    quotaMark (emoji|zh|en: 🕔📅 / 伍周 / 5h wk),',
+  '                                    quotaMark (emoji|zh|zhSpaced|en: 🕔📅 / 伍周 / 伍 周 / 5h wk),',
   '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
   '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
   '                                    theme (auto|light|dark: follow AGY/OS, or force one),',
@@ -247,7 +247,12 @@ export function settingsCommand(args = [], directory = here) {
         if (!parsed) throw new Error(`textColor: choose ${TEXT_COLOR_MODES.join(', ')}`);
         textColor = parsed;
       } else if (['quotamark', 'quota-mark', 'quota_mark'].includes(lowerKey)) {
-        const parsed = { emoji: 'emoji', icon: 'emoji', zh: 'zh', cn: 'zh', en: 'en', letter: 'en' }[String(value || '').toLowerCase()];
+        const parsed = {
+          emoji: 'emoji', icon: 'emoji',
+          zh: 'zh', cn: 'zh', zhtight: 'zh', 'zh-tight': 'zh',
+          zhspaced: 'zhSpaced', 'zh-spaced': 'zhSpaced', zh_spaced: 'zhSpaced',
+          en: 'en', letter: 'en',
+        }[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`quotaMark: choose ${Object.keys(QUOTA_MARKS).join(', ')}`);
         quotaMark = parsed;
       } else if (['countdownstyle', 'countdown-style', 'countdown_style', 'countdown'].includes(lowerKey)) {
