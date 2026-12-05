@@ -73,23 +73,23 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Independent 5h & weekly icons
   const noIcons = renderStatusline(p, { now, settings: { show: { quota5hIcon: false, quotaWeeklyIcon: false } } });
-  assert.ok(noIcons.endsWith('● Gemini 97% (3h 0m) 19% (4d 0h)'));
+  assert.ok(noIcons.endsWith('● Gemini 97%(3h 0m) 19%(4d 0h)'));
   assert.doesNotMatch(noIcons, /🕔|📅/);
 
   // Independent 5h & weekly reset countdowns + legacy show.reset compatibility
   const noReset5h = renderStatusline(p, { now, settings: { show: { reset5h: false } } });
-  assert.ok(noReset5h.endsWith('● Gemini 🕔 97% 📅 19% (4d 0h)'));
+  assert.ok(noReset5h.endsWith('● Gemini 🕔 97% 📅 19%(4d 0h)'));
   const noResetWeekly = renderStatusline(p, { now, settings: { show: { resetWeekly: false } } });
-  assert.ok(noResetWeekly.endsWith('● Gemini 🕔 97% (3h 0m) 📅 19%'));
+  assert.ok(noResetWeekly.endsWith('● Gemini 🕔 97%(3h 0m) 📅 19%'));
   const legacyNoReset = renderStatusline(p, { now, settings: { show: { reset: false } } });
   assert.ok(legacyNoReset.endsWith('● Gemini 🕔 97% 📅 19%'));
 
   // Independent 5h & weekly quota items + dot tone ignores completely hidden weekly bucket
   const only5h = renderStatusline(p, { now, settings: { show: { quotaWeeklyIcon: false, quotaWeekly: false, resetWeekly: false } } });
-  assert.ok(only5h.endsWith('● Gemini 🕔 97% (3h 0m)'));
+  assert.ok(only5h.endsWith('● Gemini 🕔 97%(3h 0m)'));
   assert.doesNotMatch(only5h, /📅|19%/);
   const onlyWeekly = renderStatusline(p, { now, settings: { show: { quota5hIcon: false, quota5h: false, reset5h: false } } });
-  assert.ok(onlyWeekly.endsWith('● Gemini 📅 19% (4d 0h)'));
+  assert.ok(onlyWeekly.endsWith('● Gemini 📅 19%(4d 0h)'));
   assert.doesNotMatch(onlyWeekly, /🕔|97%/);
 
   const hiddenRedWeekly = structuredClone(p);
@@ -101,7 +101,7 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Hide quotaGroup only
   const noGroup = renderStatusline(p, { now, settings: { show: { quotaGroup: false } } });
-  assert.ok(noGroup.endsWith('● 🕔 97% (3h 0m) 📅 19% (4d 0h)'));
+  assert.ok(noGroup.endsWith('● 🕔 97%(3h 0m) 📅 19%(4d 0h)'));
 
   // Hide all right-side quota items (or legacy show.quota: false): no trailing padding, fits narrow widths
   const noQuota = renderStatusline(p, { now, settings: { show: { quota: false } } });
@@ -147,14 +147,14 @@ test('textColor controls row-2 body color (inherit, fixed, muted, plain) while k
 test('real 1.5.10 cached response: context, cache hit and only the current Gemini pool', () => {
   const text = plain({ ...samples.cachedResponse, terminal_width: 120 });
   assert.match(text, /Ctx 1\.5% \(1\.0M\)  Cache 79\.6% ●/);
-  assert.match(text, /● Gemini 🕔 97% \(3h 0m\) 📅 19% \(4d 0h\)/);
+  assert.match(text, /● Gemini 🕔 97%\(3h 0m\) 📅 19%\(4d 0h\)/);
   assert.doesNotMatch(text, /Argon|Claude|Left:|Last out|Cache read|3P|TTFT|tok\/s|Think|Expired/);
   // 2,171 + 8,456 is not the CLI's 15,205-token context occupancy.
   assert.notEqual(samples.cachedResponse.context_window.used_percentage,
     (2171 + 8456) / 1048576 * 100);
   assert.equal(text.split('\n').length, 1);
   assert.equal(displayWidth(text), 118);
-  assert.ok(text.endsWith('📅 19% (4d 0h)'));
+  assert.ok(text.endsWith('📅 19%(4d 0h)'));
 });
 
 test('before first response and missing fields never invent latest usage or limits', () => {
@@ -234,6 +234,54 @@ test('cache warning turns yellow at 3m, red at 4m, and unknown times remain neut
   assert.equal(renderAge(240000).replace(/\x1b\[[\d;]+m/g, ''), plain(p));
 });
 
+test('custom thresholds move cache and context yellow/red points; invalid values fall back', () => {
+  const settings = { thresholds: { cacheAmber: 30, cacheRed: 60, contextAmber: 50, contextRed: 80 } };
+  const p = structuredClone(samples.cachedResponse);
+  const render = (age, pct) => {
+    p.context_window.used_percentage = pct;
+    return renderStatusline(p, { color: true, now, lastResponseAtMs: now - age, settings });
+  };
+  assert.match(render(29 * 60000, 49), /Cache 79\.6% \x1b\[38;2;138;144;151m●/);
+  assert.doesNotMatch(render(29 * 60000, 49), /\x1b\[[\d;]+m49\.0%/);
+  assert.match(render(30 * 60000, 50), /Cache 79\.6% \x1b\[38;2;152;97;0m●/);
+  assert.match(render(30 * 60000, 50), /\x1b\[38;2;152;97;0m50\.0%/);
+  assert.match(render(60 * 60000, 80), /Cache 79\.6% \x1b\[38;2;208;42;48m●/);
+  assert.match(render(60 * 60000, 80), /\x1b\[38;2;208;42;48m80\.0%/);
+
+  p.terminal_width = 160;
+  const pi = renderOutput(p, { color: true, now, lastResponseAtMs: now - 30 * 60000,
+    settings: { ...settings, mode: 'pi', cache: 'dot' } });
+  assert.match(pi, /\x1b\[38;2;208;42;48m80\.0%/);
+  assert.match(pi, /\x1b\[38;2;152;97;0m●/);
+
+  const q = structuredClone(samples.cachedResponse);
+  q.terminal_width = 120;
+  q.quota['gemini-5h'].remaining_fraction = .45;
+  q.quota['gemini-weekly'].remaining_fraction = .30;
+  const qs = { quota: 'text', thresholds: { quotaAmber: 50, quotaRed: 30 } };
+  const qText = renderStatusline(q, { now, color: true, settings: qs });
+  assert.match(qText, /\x1b\[38;2;152;97;0m45%/);
+  assert.match(qText, /\x1b\[38;2;208;42;48m30%/);
+  assert.match(renderStatusline(q, { now, color: true, settings: { thresholds: { quotaAmber: 50, quotaRed: 30 } } }),
+    /\x1b\[38;2;208;42;48m●\x1b\[0m Gemini/);
+
+  assert.deepEqual(normalizeSettings({ thresholds: { cacheAmber: 0, cacheRed: 2.5, contextAmber: 101, contextRed: '60' } }).thresholds,
+    DEFAULT_SETTINGS.thresholds);
+});
+
+test('quota marker setting replaces the 5h/weekly emoji in both renderers', () => {
+  const p = structuredClone(samples.cachedResponse);
+  p.terminal_width = 160;
+  for (const [mark, a, b] of [['zh', '伍', '周'], ['en', '5h', 'wk']]) {
+    const legacy = renderStatusline(p, { now, settings: { quotaMark: mark } });
+    assert.ok(legacy.includes(`${a} 97%`) && legacy.includes(`${b} 19%`), legacy);
+    assert.doesNotMatch(legacy, /🕔|📅/);
+    const pi = renderOutput(p, { now, settings: { mode: 'pi', quotaMark: mark } });
+    assert.ok(pi.includes(`${a} 97%`) && pi.includes(`${b} 19%`), pi);
+  }
+  assert.equal(normalizeSettings({ quotaMark: 'nope' }).quotaMark, 'emoji');
+});
+
 test('one quota dot: weekly red overrides, otherwise follows 5h; numbers stay neutral', () => {
   for (const [five, weekly, rgb] of [[.96,.68,'138;144;151'],[.25,.68,'152;97;0'],[.10,.68,'208;42;48'],[.96,.08,'208;42;48'],[.96,.19,'138;144;151']]) {
     const p = structuredClone(samples.cachedResponse);
@@ -286,7 +334,8 @@ test('settings reload on each read; missing or invalid fields fall back independ
     show: { cache: true, reset: 'nope' },
   }));
   assert.deepEqual(readSettings(path), {
-    mode: 'compact', textColor: 'fixed', context: 'text', cache: 'off', quota: 'dot',
+    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', context: 'text', cache: 'off', quota: 'dot',
+    thresholds: DEFAULT_SETTINGS.thresholds,
     show: { ...MODES.compact, cache: true },
   });
   writeFileSync(path, JSON.stringify({ compact: true }));
@@ -484,7 +533,7 @@ test('pi preset renders single-row merged layout with full model name, token sta
   const lines = out.trimEnd().split('\n');
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('↑27k ↓8.5k R483k CH99.3% 2.4%/1.0M'));
-  assert.ok(lines[0].endsWith('🕔 100% (5h 1m) 📅 100% (7d 0h) Gemini 4 Neon · medium'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h 1m) 📅 100%(7d 0h) Gemini 4 Neon · medium'));
   assert.doesNotMatch(lines[0], /shortcuts|●/);
   assert.equal(displayWidth(lines[0]), 118);
   assert.equal(formatCompactTokens(8500), '8.5k');
@@ -518,7 +567,7 @@ test('pi preset hides zero/empty token and cache blocks on a new conversation, k
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('0.0%/1.0M '));
   assert.doesNotMatch(lines[0], /↑|↓|R--|CH--|●/);
-  assert.ok(lines[0].endsWith('🕔 100% (5h 1m) 📅 100% (7d 0h) Gemini 4 Hydrogen · high'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h 1m) 📅 100%(7d 0h) Gemini 4 Hydrogen · high'));
 
   // Empty current_usage (0 input + 0 cached) after a turn shows R0 while omitting CH--.
   const emptyUsage = renderOutput({

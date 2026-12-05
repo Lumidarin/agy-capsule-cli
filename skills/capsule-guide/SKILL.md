@@ -1,13 +1,13 @@
 ---
 name: capsule-guide
-description: View or change the AGY CLI Capsule statusline's layout mode, per-item visibility toggles, body text color, and context/cache/quota alerts. Use for /capsule-guide or requests to adjust these CLI display preferences, not desktop Capsule settings.
+description: View or change the AGY CLI Capsule statusline's layout mode, per-item visibility toggles, body text color, context/cache/quota alerts, and their yellow/red thresholds. Use for /capsule-guide or requests to adjust these CLI display preferences, not desktop Capsule settings.
 ---
 
 <!-- agy-capsule-cli: managed skill -->
 
 # Capsule CLI Guide & Settings
 
-This skill configures the standalone Capsule CLI statusline, not the desktop app. Reply in the user's language. Do not change project files, documentation, AGY's main settings, or alert thresholds.
+This skill configures the standalone Capsule CLI statusline, not the desktop app. Reply in the user's language. Do not change project files, documentation or AGY's main settings.
 
 ## Find the installed helper
 
@@ -19,7 +19,7 @@ Resolve an absolute path and quote it for the current shell. Do not assume a use
 
 ## View or change
 
-With no requested change, run `node "<helper>" show` and present a short table of current values (layout mode, 12 flat visibility switches, body text color, alert styles) and available choices. `defaultsUsed` lists missing/invalid entries that the renderer treats as defaults; mention that only when present. Viewing does not write anything.
+With no requested change, run `node "<helper>" show` and present a short table of current values (layout mode, 12 flat visibility switches, body text color, alert styles, alert thresholds) and available choices. `defaultsUsed` lists missing/invalid entries that the renderer treats as defaults; mention that only when present. Viewing does not write anything.
 
 If the user pastes a command from the web configurator (for example `/capsule-guide set mode compact show.cache on ...` or `/capsule-guide reset`), pass the subcommand and arguments directly to `node "<helper>" ...`.
 
@@ -67,6 +67,10 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 | --- | --- | --- | --- | --- |
 | `textColor` | Follows active terminal / color scheme foreground | Fixed black on light, white on dark | Soft muted gray (only yellow/red alerts stand out) | No ANSI color codes at all |
 
+### 3b. Quota marker (`quotaMark`)
+
+The marker in front of the 5h and weekly quota: `emoji` (default) `🕔` / `📅`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
+
 ### 4. Alert modes
 
 | Display | Key | Allowed values | Default |
@@ -76,6 +80,19 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 | Current model quota / 当前组额度 | `quota` | `text`; `dot`; `off` | `dot` |
 
 `off` removes color alerts, not the metric itself; use `disable` or `show.<item> off` to hide an item.
+
+### 5. Alert thresholds (`thresholds`)
+
+| Key | Meaning | Unit / range | Default |
+| --- | --- | --- | --- |
+| `cacheAmber` | Cache turns yellow after this long since the last response | whole minutes, 1–999 | `3` |
+| `cacheRed` | Cache turns red | whole minutes, 1–999 | `4` |
+| `contextAmber` | Ctx turns yellow at this used % | whole percent, 1–100 | `75` |
+| `contextRed` | Ctx turns red | whole percent, 1–100 | `90` |
+| `quotaAmber` | Quota turns yellow at or below this remaining % | whole percent, 0–100 | `25` |
+| `quotaRed` | Quota turns red at or below this remaining % | whole percent, 0–100 | `10` |
+
+For cache and context, yellow must not be greater than red; for quota (remaining %), red must not be greater than yellow. Set both in one command when moving them together. Mode switches keep thresholds; `reset` restores the defaults. Only non-default values are written to `settings.json` under `thresholds`.
 
 ### Helper commands
 
@@ -90,6 +107,9 @@ node "<helper>" disable quota5hIcon quotaWeeklyIcon resetWeekly
 node "<helper>" set textColor fixed
 node "<helper>" set cache text quota off
 node "<helper>" set mode compact show.cache on show.resetWeekly off
+node "<helper>" set cacheAmber 30 cacheRed 60
+node "<helper>" set contextAmber 60 contextRed 85
+node "<helper>" set quotaAmber 40 quotaRed 15
 node "<helper>" reset
 ```
 
@@ -99,8 +119,8 @@ The helper validates values, preserves unrelated keys and returns the saved sett
 
 ## Explain alerts only when needed
 
-- Ctx: yellow at 75% used, red at 90%.
-- Cache: yellow 3 minutes after the latest completed model response, red after 4 minutes. This is an elapsed-time reminder, not proof of cache eviction. The dot is right of the cache section. When both `show.cache` and `show.cacheLabel` are off, local SQLite is not queried.
-- Quota: yellow at rounded remaining percentage ≤25%, red at ≤10%. The shared dot sits left of the quota block and reflects visible windows: a red weekly quota overrides; otherwise it follows 5h. A yellow week does not override 5h. Text mode colors each percentage separately.
+- Ctx: yellow at `contextAmber`% used (default 75), red at `contextRed`% (default 90).
+- Cache: yellow `cacheAmber` minutes after the latest completed model response (default 3), red after `cacheRed` minutes (default 4). This is an elapsed-time reminder, not proof of cache eviction. The dot is right of the cache section. When both `show.cache` and `show.cacheLabel` are off, local SQLite is not queried.
+- Quota: yellow at rounded remaining percentage ≤`quotaAmber`% (default 25), red at ≤`quotaRed`% (default 10). The shared dot sits left of the quota block and reflects visible windows: a red weekly quota overrides; otherwise it follows 5h. A yellow week does not override 5h. Text mode colors each percentage separately.
 
-Examples: `/capsule-guide`, `/capsule-guide 极简模式`, `/capsule-guide 隐藏图标和周倒计时`, `/capsule-guide Cache 改成文字变色`, `/capsule-guide reset`.
+Examples: `/capsule-guide`, `/capsule-guide 极简模式`, `/capsule-guide 缓存半小时变黄一小时变红`, `/capsule-guide 隐藏图标和周倒计时`, `/capsule-guide Cache 改成文字变色`, `/capsule-guide reset`.

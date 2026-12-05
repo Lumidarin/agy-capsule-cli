@@ -98,15 +98,55 @@ export const LAYOUT_PRESETS = Object.freeze({
 });
 
 export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'plain']);
+// Markers in front of the 5h and weekly quota: [5h, weekly].
+export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
+
+// Cache thresholds are minutes since the last response; context thresholds are used %;
+// quota thresholds are remaining % (yellow at <= quotaAmber, red at <= quotaRed).
+export const DEFAULT_THRESHOLDS = Object.freeze({ cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 });
+export const THRESHOLD_LIMITS = Object.freeze({
+  cacheAmber: [1, 999], cacheRed: [1, 999], contextAmber: [1, 100], contextRed: [1, 100], quotaAmber: [0, 100], quotaRed: [0, 100],
+});
+export const THRESHOLD_KEYS = Object.freeze(Object.keys(DEFAULT_THRESHOLDS));
 
 export const DEFAULT_SETTINGS = Object.freeze({
   mode: 'standard',
   textColor: 'inherit',
+  quotaMark: 'emoji',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
+  thresholds: DEFAULT_THRESHOLDS,
   show: MODES.standard,
 });
+
+export function validThreshold(key, value) {
+  const [min, max] = THRESHOLD_LIMITS[key] || [];
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+export function normalizeThresholds(value) {
+  const result = { ...DEFAULT_THRESHOLDS };
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const key of THRESHOLD_KEYS) if (validThreshold(key, value[key])) result[key] = value[key];
+  }
+  return result;
+}
+
+function cacheToneFor(age, t) {
+  if (age === null) return 'neutral';
+  return age >= t.cacheRed * 60000 ? 'red' : age >= t.cacheAmber * 60000 ? 'amber' : 'neutral';
+}
+
+function quotaToneFor(percent, t) {
+  if (percent === null) return 'neutral';
+  return percent <= t.quotaRed ? 'red' : percent <= t.quotaAmber ? 'amber' : 'neutral';
+}
+
+function contextToneFor(percentage, t) {
+  if (percentage === null) return 'neutral';
+  return percentage >= t.contextRed ? 'red' : percentage >= t.contextAmber ? 'amber' : 'neutral';
+}
 
 export const PALETTES = Object.freeze({
   light: Object.freeze({ body: [22, 22, 22], muted: [91, 107, 115], neutral: [138, 144, 151], amber: [152, 97, 0], red: [208, 42, 48] }),
@@ -219,9 +259,11 @@ export function normalizeSettings(value) {
   const result = {
     mode,
     textColor: TEXT_COLOR_MODES.includes(value?.textColor) ? value.textColor : DEFAULT_SETTINGS.textColor,
+    quotaMark: Object.hasOwn(QUOTA_MARKS, value?.quotaMark ?? '') ? value.quotaMark : DEFAULT_SETTINGS.quotaMark,
     context: DEFAULT_SETTINGS.context,
     cache: DEFAULT_SETTINGS.cache,
     quota: DEFAULT_SETTINGS.quota,
+    thresholds: normalizeThresholds(value?.thresholds),
     show,
   };
   if (layout) result.layout = layout;
@@ -409,7 +451,7 @@ function currentGroup(model, quota) {
   return null;
 }
 
-function quotaTone(payload, show = MODES.standard) {
+function quotaTone(payload, show = MODES.standard, t = DEFAULT_THRESHOLDS) {
   const selected = currentGroup(payload.model, payload.quota);
   let shortTone = 'neutral';
   for (const [id, bucket] of Object.entries(payload.quota || {})) {
@@ -420,7 +462,7 @@ function quotaTone(payload, show = MODES.standard) {
     const fraction = number(bucket.remaining_fraction);
     if (fraction === null) continue;
     const percent = Math.round(fraction * 100);
-    const tone = percent <= 10 ? 'red' : percent <= 25 ? 'amber' : 'neutral';
+    const tone = quotaToneFor(percent, t);
     if (kind === 'weekly' && tone === 'red') return 'red';
     if (kind === '5h') shortTone = tone;
   }
@@ -439,7 +481,14 @@ function paintBase(text, tone, theme = 'light') {
   return code + text.replaceAll('\x1b[0m', code) + '\x1b[0m';
 }
 
-function quotaGroups(quota, model, now, countdown, showName = true, show = MODES.standard) {
+// The reset countdown sits right against its percentage: "96%(2h 26m)".
+function attachReset(parts, text, afterPercent) {
+  if (!text) return;
+  if (afterPercent && parts.length) parts[parts.length - 1] += text;
+  else parts.push(text);
+}
+
+function quotaGroups(quota, model, now, countdown, showName = true, show = MODES.standard, marks = QUOTA_MARKS.emoji) {
   const selected = currentGroup(model, quota);
   if (!selected) return [];
   const groups = new Map();
@@ -455,25 +504,16 @@ function quotaGroups(quota, model, now, countdown, showName = true, show = MODES
     const value = fraction !== null ? `${Math.round(fraction * 100)}%` : amount !== null ? `${formatTokens(amount)} units` : '--';
     const parts = [];
     if (kind === '5h') {
-      if (show.quota5hIcon) parts.push('🕔');
+      if (show.quota5hIcon) parts.push(marks[0]);
       if (show.quota5h) parts.push(value);
-      if (countdown && show.reset5h) {
-        const rt = resetText(bucket, now).trim();
-        if (rt) parts.push(rt);
-      }
+      if (countdown && show.reset5h) attachReset(parts, resetText(bucket, now).trim(), show.quota5h);
     } else if (kind === 'weekly') {
-      if (show.quotaWeeklyIcon) parts.push('📅');
+      if (show.quotaWeeklyIcon) parts.push(marks[1]);
       if (show.quotaWeekly) parts.push(value);
-      if (countdown && show.resetWeekly) {
-        const rt = resetText(bucket, now).trim();
-        if (rt) parts.push(rt);
-      }
+      if (countdown && show.resetWeekly) attachReset(parts, resetText(bucket, now).trim(), show.quotaWeekly);
     } else {
       parts.push(value);
-      if (countdown && (show.reset5h || show.resetWeekly)) {
-        const rt = resetText(bucket, now).trim();
-        if (rt) parts.push(rt);
-      }
+      if (countdown && (show.reset5h || show.resetWeekly)) attachReset(parts, resetText(bucket, now).trim(), true);
     }
     if (!parts.length) continue;
     if (!groups.has(group)) groups.set(group, []);
@@ -546,7 +586,7 @@ export function renderStatusline(payload = {}, { now = Date.now(), color = false
   const anyRightEnabled = show.quotaGroup || show.quota5hIcon || show.quota5h || show.reset5h || show.quotaWeeklyIcon || show.quotaWeekly || show.resetWeekly;
   const buildRight = (countdown, showName = show.quotaGroup) => {
     if (!anyRightEnabled) return '';
-    const text = quotaGroups(p.quota, p.model, now, countdown, showName, show).join(' | ');
+    const text = quotaGroups(p.quota, p.model, now, countdown, showName, show, QUOTA_MARKS[prefs.quotaMark]).join(' | ');
     if (text) return `${prefs.quota === 'dot' ? '● ' : ''}${text}`;
     return !currentGroup(p.model, p.quota) && (show.quota5h || show.quotaWeekly) ? '--' : '';
   };
@@ -580,13 +620,13 @@ export function renderStatusline(payload = {}, { now = Date.now(), color = false
   const baseTone = prefs.textColor === 'fixed' ? 'body' : prefs.textColor === 'muted' ? 'muted' : null;
   if (useColor) {
     const age = number(lastResponseAtMs) !== null ? now - lastResponseAtMs : null;
-    const cacheTone = age !== null && age >= 240000 ? 'red' : age !== null && age >= 180000 ? 'amber' : 'neutral';
+    const cacheTone = cacheToneFor(age, prefs.thresholds);
+    const ctxTone = contextToneFor(percentage, prefs.thresholds);
     if (left) {
       const ctxParts = [];
       if (leftOpts.withContext && show.contextLabel) ctxParts.push(leftOpts.shortContext ? 'C' : 'Ctx');
       if (leftOpts.withContext && show.context) {
-        const pctColored = prefs.context === 'text' && percentage !== null && percentage >= 75
-          ? tint(pct, percentage >= 90 ? 'red' : 'amber', theme) : pct;
+        const pctColored = prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
         ctxParts.push(pctColored);
       }
       if (leftOpts.withCapacity && show.capacity) ctxParts.push(capStr);
@@ -607,8 +647,8 @@ export function renderStatusline(payload = {}, { now = Date.now(), color = false
       if (baseTone) left = paintBase(left, baseTone, theme);
     }
     if (right) {
-      if (prefs.quota === 'dot') right = right.replace('●', tint('●', quotaTone(p, show), theme));
-      else if (prefs.quota === 'text') right = right.replace(/\b(\d+)%/g, (text, percent) => Number(percent) <= 25 ? tint(text, Number(percent) <= 10 ? 'red' : 'amber', theme) : text);
+      if (prefs.quota === 'dot') right = right.replace('●', tint('●', quotaTone(p, show, prefs.thresholds), theme));
+      else if (prefs.quota === 'text') right = right.replace(/\b(\d+)%/g, (text, percent) => { const tone = quotaToneFor(Number(percent), prefs.thresholds); return tone === 'neutral' ? text : tint(text, tone, theme); });
       if (baseTone) right = paintBase(right, baseTone, theme);
     }
   }
@@ -686,9 +726,10 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
   const useColor = color && prefs.textColor !== 'plain';
   const baseTone = prefs.textColor === 'fixed' ? 'body' : prefs.textColor === 'muted' ? 'muted' : null;
   const age = number(lastResponseAtMs) !== null ? now - lastResponseAtMs : null;
-  const cacheTone = age !== null && age >= 240000 ? 'red' : age !== null && age >= 180000 ? 'amber' : 'neutral';
+  const cacheTone = cacheToneFor(age, prefs.thresholds);
+  const ctxTone = contextToneFor(percentage, prefs.thresholds);
   const qShow = layoutShowFlags(layout);
-  const qDotTone = quotaTone(p, qShow);
+  const qDotTone = quotaTone(p, qShow, prefs.thresholds);
 
   const bucketPct = bucket => {
     const fraction = number(bucket?.remaining_fraction);
@@ -734,8 +775,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: 'Ctx', colored: 'Ctx' };
       }
       case 'context': {
-        const colored = useColor && prefs.context === 'text' && percentage !== null && percentage >= 75
-          ? tint(pct, percentage >= 90 ? 'red' : 'amber', theme) : pct;
+        const colored = useColor && prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
         return { id, plain: pct, colored };
       }
       case 'capacity': {
@@ -744,8 +784,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       case 'contextCompact': {
         if (!size) return null;
         const plain = `${pct}/${capRaw}`;
-        const pctColored = useColor && prefs.context === 'text' && percentage !== null && percentage >= 75
-          ? tint(pct, percentage >= 90 ? 'red' : 'amber', theme) : pct;
+        const pctColored = useColor && prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
         return { id, plain, colored: `${pctColored}/${capRaw}` };
       }
       case 'cacheLabel': {
@@ -770,35 +809,37 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'quota5hIcon': {
         if (!b5h) return null;
-        return { id, plain: '🕔', colored: '🕔' };
+        const mark = QUOTA_MARKS[prefs.quotaMark][0];
+        return { id, plain: mark, colored: mark };
       }
       case 'quota5h': {
         if (!b5h) return null;
         const { text, num } = bucketPct(b5h);
-        const colored = useColor && prefs.quota === 'text' && num !== null && num <= 25
-          ? tint(text, num <= 10 ? 'red' : 'amber', theme) : text;
+        const tone = quotaToneFor(num, prefs.thresholds);
+        const colored = useColor && prefs.quota === 'text' && tone !== 'neutral' ? tint(text, tone, theme) : text;
         return { id, plain: text, colored };
       }
       case 'reset5h': {
         if (!opts.withCountdown || !b5h) return null;
         const text = resetText(b5h, now).trim();
-        return text ? { id, plain: text, colored: text } : null;
+        return text ? { id, plain: text, colored: text, attach: prevId === 'quota5h' } : null;
       }
       case 'quotaWeeklyIcon': {
         if (!bWeekly) return null;
-        return { id, plain: '📅', colored: '📅' };
+        const mark = QUOTA_MARKS[prefs.quotaMark][1];
+        return { id, plain: mark, colored: mark };
       }
       case 'quotaWeekly': {
         if (!bWeekly) return null;
         const { text, num } = bucketPct(bWeekly);
-        const colored = useColor && prefs.quota === 'text' && num !== null && num <= 25
-          ? tint(text, num <= 10 ? 'red' : 'amber', theme) : text;
+        const tone = quotaToneFor(num, prefs.thresholds);
+        const colored = useColor && prefs.quota === 'text' && tone !== 'neutral' ? tint(text, tone, theme) : text;
         return { id, plain: text, colored };
       }
       case 'resetWeekly': {
         if (!opts.withCountdown || !bWeekly) return null;
         const text = resetText(bWeekly, now).trim();
-        return text ? { id, plain: text, colored: text } : null;
+        return text ? { id, plain: text, colored: text, attach: prevId === 'quotaWeekly' } : null;
       }
       default:
         return null;
@@ -836,8 +877,9 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         });
       }
     }
-    const plain = items.map(it => it.plain).join(' ');
-    const colored = items.map(it => it.colored).join(' ');
+    const join = key => items.map((it, i) => (i && !it.attach ? ' ' : '') + it[key]).join('');
+    const plain = join('plain');
+    const colored = join('colored');
     return { plain, colored };
   };
 
