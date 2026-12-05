@@ -657,6 +657,8 @@
       <div class="pill-group" data-select="countdownStyle">
         <button class="pill-btn" data-val="tight">4h13m</button>
         <button class="pill-btn" data-val="spaced">4h 13m</button>
+        <button class="pill-btn" data-val="zhTight">4时13分</button>
+        <button class="pill-btn" data-val="zhSpaced">4时 13分</button>
       </div>
     </div>
     <div class="style-item">
@@ -942,7 +944,15 @@ function formatCompactTokens(n) {
   if (n < 999500) return `${Math.round(n / 1000)}k`;
   return `${(n / 1000000).toFixed(1)}M`;
 }
+const COUNTDOWN_STYLES = ['tight', 'spaced', 'zhTight', 'zhSpaced'];
+const ZH_UNITS = { d: '天', h: '时', m: '分' };
 function resetText(bucket) {
+  const style = state.countdownStyle;
+  let out = rawResetText(bucket);
+  if (style.startsWith('zh')) out = out.replace(/(\d)([dhm])/g, (_, n, u) => n + ZH_UNITS[u]).replace('due', '到期');
+  return style === 'tight' || style === 'zhTight' ? out.replace(' ', '') : out;
+}
+function rawResetText(bucket) {
   const seconds = bucket.reset_in_seconds;
   if (seconds == null) return '';
   if (seconds <= 0) return '(due)';
@@ -950,9 +960,8 @@ function resetText(bucket) {
   const minutes = Math.ceil(seconds / 60);
   if (minutes < 60) return `(${minutes}m)`;
   const hours = Math.floor(minutes / 60);
-  const gap = state.countdownStyle === 'tight' ? '' : ' ';
-  if (hours < 24) return `(${hours}h${gap}${minutes % 60}m)`;
-  return `(${Math.floor(hours / 24)}d${gap}${hours % 24}h)`;
+  if (hours < 24) return `(${hours}h ${minutes % 60}m)`;
+  return `(${Math.floor(hours / 24)}d ${hours % 24}h)`;
 }
 function shortModel(name) {
   const stripped = name.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
@@ -1599,7 +1608,7 @@ function applySettingsObject(raw) {
   const next = {
     textColor: ['inherit', 'fixed', 'muted'].includes(src.textColor) ? src.textColor : 'inherit',
     quotaMark: Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji',
-    countdownStyle: src.countdownStyle === 'spaced' ? 'spaced' : 'tight',
+    countdownStyle: COUNTDOWN_STYLES.includes(src.countdownStyle) ? src.countdownStyle : 'tight',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',
     cache: ['text', 'dot', 'off'].includes(src.cache) ? src.cache : 'dot',
     quota: ['text', 'dot', 'off'].includes(src.quota) ? src.quota : 'dot',

@@ -100,8 +100,17 @@ export const LAYOUT_PRESETS = Object.freeze({
 export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'plain']);
 // Markers in front of the 5h and weekly quota: [5h, weekly].
 export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
-// Countdown look: tight "(4h13m)" or spaced "(4h 13m)".
-export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced']);
+// Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
+export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
+const ZH_UNITS = { d: '天', h: '时', m: '分' };
+
+export function formatCountdown(text, style = DEFAULT_SETTINGS.countdownStyle) {
+  let out = text;
+  if (style === 'zhTight' || style === 'zhSpaced') {
+    out = out.replace(/(\d)([dhm])/g, (_, n, u) => n + ZH_UNITS[u]).replace('due', '到期');
+  }
+  return style === 'tight' || style === 'zhTight' ? out.replace(' ', '') : out;
+}
 
 // Cache thresholds are minutes since the last response; context thresholds are used %;
 // quota thresholds are remaining % (yellow at <= quotaAmber, red at <= quotaRed).
@@ -603,8 +612,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
   };
 
   const countdown = bucket => {
-    const text = resetText(bucket, now).trim();
-    return prefs.countdownStyle === 'tight' ? text.replace(' ', '') : text;
+    return formatCountdown(resetText(bucket, now).trim(), prefs.countdownStyle);
   };
 
   const renderBlock = (id, prevId, opts) => {

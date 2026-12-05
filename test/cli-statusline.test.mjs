@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  renderStatusline, renderOutput, renderLayoutRows, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
+  renderStatusline, renderOutput, formatCountdown, renderLayoutRows, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
   DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth,
   shortModelName, formatCompactTokens, parseLayoutSpec, formatLayoutSpec,
 } from '../cli/statusline.mjs';
@@ -288,6 +288,13 @@ test('quota marker setting replaces the 5h/weekly emoji in both renderers', () =
   assert.ok(spaced.endsWith('🕔 97%(3h 0m) 📅 19%(4d 0h)'), spaced);
   assert.ok(renderStatusline(p, { now }).endsWith('🕔 97%(3h0m) 📅 19%(4d0h)'));
   assert.equal(normalizeSettings({ countdownStyle: 'nope' }).countdownStyle, 'tight');
+  for (const [style, five, week] of [['zhTight', '(3时0分)', '(4天0时)'], ['zhSpaced', '(3时 0分)', '(4天 0时)']]) {
+    const zh = renderStatusline(p, { now, settings: { countdownStyle: style } });
+    assert.ok(zh.endsWith(`🕔 97%${five} 📅 19%${week}`), zh);
+    assert.ok(displayWidth(zh) <= 158);
+  }
+  assert.equal(formatCountdown('(due)', 'zhTight'), '(到期)');
+  assert.equal(formatCountdown('(<1m)', 'zhSpaced'), '(<1分)');
 });
 
 test('one quota dot: weekly red overrides, otherwise follows 5h; numbers stay neutral', () => {

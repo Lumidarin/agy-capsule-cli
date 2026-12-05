@@ -73,7 +73,7 @@ The marker in front of the 5h and weekly quota: `emoji` (default) `🕔` / `📅
 
 ### 3c. Countdown format (`countdownStyle`)
 
-The quota reset countdown: `tight` (default) `97%(4h13m)`; `spaced` `97%(4h 13m)`. Example: `node "<helper>" set countdownStyle spaced`.
+The quota reset countdown: `tight` (default) `97%(4h13m)`; `spaced` `97%(4h 13m)`; `zhTight` `97%(4时13分)`; `zhSpaced` `97%(4时 13分)`. Days show as `2天4时`. Example: `node "<helper>" set countdownStyle spaced`.
 
 ### 4. Alert modes
 
