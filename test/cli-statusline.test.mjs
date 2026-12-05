@@ -24,7 +24,7 @@ test('compact mode (and legacy compact: true) hides labels, cache and extra stat
     const legacyCompact = renderStatusline(p, { ...opts, settings: { compact: true } });
     assert.equal(compact, legacyCompact);
     const right = full.slice(full.lastIndexOf('\x1b[38;2;', full.indexOf('Gemini')));
-    assert.match(compact, /^1\.5% \(1\.0M\) +\x1b/);
+    assert.match(compact, /^1\.5%\(1\.0M\) +\x1b/);
     assert.ok(compact.endsWith(right.replace('Gemini ', '')));
     assert.equal(displayWidth(compact.replace(/\x1b\[[\d;]+m/g, '')), 118);
     assert.doesNotMatch(compact, /Ctx|Cache|working/);
@@ -55,21 +55,21 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Hide contextLabel only
   const noCtxLabel = renderStatusline(p, { now, settings: { show: { contextLabel: false } } });
-  assert.match(noCtxLabel, /^1\.5% \(1\.0M\) Cache 79\.6% ●/);
+  assert.match(noCtxLabel, /^1\.5%\(1\.0M\) Cache 79\.6% ●/);
 
   // Hide cacheLabel only
   const noCacheLabel = renderStatusline(p, { now, settings: { show: { cacheLabel: false } } });
-  assert.match(noCacheLabel, /^Ctx 1\.5% \(1\.0M\) 79\.6% ● +● Gemini/);
+  assert.match(noCacheLabel, /^Ctx 1\.5%\(1\.0M\) 79\.6% ● +● Gemini/);
   assert.doesNotMatch(noCacheLabel, /Cache/);
 
   // Hide cache % and label in standard mode
   const noCache = renderStatusline(p, { now, settings: { show: { cacheLabel: false, cache: false } } });
-  assert.match(noCache, /^Ctx 1\.5% \(1\.0M\) +● Gemini/);
+  assert.match(noCache, /^Ctx 1\.5%\(1\.0M\) +● Gemini/);
   assert.doesNotMatch(noCache, /Cache/);
 
   // Enable cache % on top of compact mode
   const compactWithCache = renderStatusline(p, { now, settings: { mode: 'compact', show: { cache: true } } });
-  assert.match(compactWithCache, /^1\.5% \(1\.0M\) 79\.6% ● +● 🕔 97%/);
+  assert.match(compactWithCache, /^1\.5%\(1\.0M\) 79\.6% ● +● 🕔 97%/);
 
   // Independent 5h & weekly icons
   const noIcons = renderStatusline(p, { now, settings: { show: { quota5hIcon: false, quotaWeeklyIcon: false } } });
@@ -105,7 +105,7 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Hide all right-side quota items (or legacy show.quota: false): no trailing padding, fits narrow widths
   const noQuota = renderStatusline(p, { now, settings: { show: { quota: false } } });
-  assert.equal(noQuota, 'Ctx 1.5% (1.0M) Cache 79.6% ●');
+  assert.equal(noQuota, 'Ctx 1.5%(1.0M) Cache 79.6% ●');
   const noQuotaNarrow = renderStatusline({ ...p, terminal_width: 14 }, { now, settings: { show: { quota: false } } });
   assert.ok(displayWidth(noQuotaNarrow) <= 12);
 
@@ -125,18 +125,18 @@ test('textColor controls row-2 body color (inherit, fixed, muted, plain) while k
 
   // inherit (default): row 2 body has no base RGB, alerts & neutral dots tint normally
   const inheritOut = renderStatusline(p, { now, color: true, settings: { textColor: 'inherit' } });
-  assert.match(inheritOut, /^Ctx \x1b\[38;2;208;42;48m92\.0%\x1b\[0m \(1\.0M\)/);
+  assert.match(inheritOut, /^Ctx \x1b\[38;2;208;42;48m92\.0%\x1b\[0m\(1\.0M\)/);
 
   // fixed: row 2 body painted in fixed black (light) / white (dark), alerts preserved
   const fixedLight = renderStatusline(p, { now, color: true, theme: 'light', settings: { textColor: 'fixed' } });
   const fixedDark = renderStatusline(p, { now, color: true, theme: 'dark', settings: { textColor: 'fixed' } });
-  assert.match(fixedLight, /^\x1b\[38;2;22;22;22mCtx \x1b\[38;2;208;42;48m92\.0%\x1b\[38;2;22;22;22m \(1\.0M\)/);
+  assert.match(fixedLight, /^\x1b\[38;2;22;22;22mCtx \x1b\[38;2;208;42;48m92\.0%\x1b\[38;2;22;22;22m\(1\.0M\)/);
   assert.match(fixedDark, /^\x1b\[38;2;241;243;245mCtx /);
   assert.equal(fixedLight.replace(/\x1b\[[\d;]+m/g, ''), plain(p));
 
   // muted: row 2 body painted in muted gray, alerts preserved
   const mutedLight = renderStatusline(p, { now, color: true, theme: 'light', settings: { textColor: 'muted' } });
-  assert.match(mutedLight, /^\x1b\[38;2;91;107;115mCtx \x1b\[38;2;208;42;48m92\.0%\x1b\[38;2;91;107;115m \(1\.0M\)/);
+  assert.match(mutedLight, /^\x1b\[38;2;91;107;115mCtx \x1b\[38;2;208;42;48m92\.0%\x1b\[38;2;91;107;115m\(1\.0M\)/);
   assert.equal(mutedLight.replace(/\x1b\[[\d;]+m/g, ''), plain(p));
 
   // plain: zero ANSI codes even with red alerts
@@ -146,7 +146,7 @@ test('textColor controls row-2 body color (inherit, fixed, muted, plain) while k
 
 test('real 1.5.10 cached response: context, cache hit and only the current Gemini pool', () => {
   const text = plain({ ...samples.cachedResponse, terminal_width: 120 });
-  assert.match(text, /Ctx 1\.5% \(1\.0M\) Cache 79\.6% ●/);
+  assert.match(text, /Ctx 1\.5%\(1\.0M\) Cache 79\.6% ●/);
   assert.match(text, /● Gemini 🕔 97%\(3h 0m\) 📅 19%\(4d 0h\)/);
   assert.doesNotMatch(text, /Argon|Claude|Left:|Last out|Cache read|3P|TTFT|tok\/s|Think|Expired/);
   // 2,171 + 8,456 is not the CLI's 15,205-token context occupancy.
@@ -163,7 +163,7 @@ test('before first response and missing fields never invent latest usage or limi
   assert.equal(plain({}), '');
   assert.equal(renderOutput(samples.initial, { now }), '');
   const win = { context_window_size: 1000 };
-  assert.match(plain({ context_window: { ...win, used_percentage: null, current_usage: {} } }), /^Ctx -- \(1\.0K\) Cache --/);
+  assert.match(plain({ context_window: { ...win, used_percentage: null, current_usage: {} } }), /^Ctx --\(1\.0K\) Cache --/);
   assert.match(plain({ context_window: { ...win, current_usage: { input_tokens: 0, cache_read_input_tokens: 0 } } }), /Cache --/);
   assert.doesNotMatch(plain({ context_window: win }), /Cache|Last out|Cache read/);
   assert.match(plain(samples.firstResponse), /Cache 0\.0%/);

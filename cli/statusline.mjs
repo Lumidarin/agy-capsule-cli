@@ -640,7 +640,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'capacity': {
         if (!opts.withCapacity) return null;
-        return { id, plain: capStr, colored: capStr };
+        // Capacity sits right against its percentage: "1.5%(1.0M)".
+        return { id, plain: capStr, colored: capStr, attach: prevId === 'context' };
       }
       case 'contextCompact': {
         if (!size) return null;
