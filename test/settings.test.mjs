@@ -170,6 +170,8 @@ test('quota marker switches between symbols, Chinese and letters, persists spars
   assert.equal(settingsCommand(['set', 'quotaMark', 'zh'], dir).settings.quotaMark, 'zh');
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).quotaMark, 'zh');
   assert.equal(settingsCommand(['set', 'quota-mark', 'en'], dir).settings.quotaMark, 'en');
+  assert.equal(settingsCommand(['set', 'quotaMark', 'symbol-spaced'], dir).settings.quotaMark, 'symbolSpaced');
+  assert.equal(settingsCommand(['set', 'quotaMark', 'emoji'], dir).settings.quotaMark, 'emoji');
   const before = readFileSync(path);
   assert.throws(() => settingsCommand(['set', 'quotaMark', 'klingon'], dir));
   assert.deepEqual(readFileSync(path), before);
