@@ -28,9 +28,11 @@ Restart `agy` afterwards. To update, pull and re-run `node cli/install.mjs` (set
 
 ## Customize
 
+You can change: which blocks show, their order and 1/2-row layout, each block's style, context/cache/quota alert style and yellow/red thresholds, the quota marker (🕔📅 / 伍周 / 5h wk), and body text color.
+
 - **Web Configurator**: the easiest way, see above.
 - **Natural language**: `/capsule-guide compact mode`, `/capsule-guide hide icons and weekly reset`.
-- **CLI**: `node ~/.gemini/config/agy-capsule/cli/settings.mjs show | mode | enable | disable | reset`.
+- **CLI**: `node ~/.gemini/config/agy-capsule/cli/settings.mjs show | mode | layout | set | reset`, e.g. `set cacheAmber 30 cacheRed 60`.
 - **Edit** `~/.gemini/config/agy-capsule/cli/settings.json` directly.
 
 ## Notes

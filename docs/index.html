@@ -18,6 +18,7 @@
     --accent-border: #8fa3ac;
     --accent-hover: #354850;
     --ok: #2e7d52;
+    --hover-wash: rgba(76, 98, 107, 0.07);
     --radius: 12px;
     --ctrl-h: 32px;
     --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
@@ -29,17 +30,16 @@
     color: var(--text);
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+  .wrap { max-width: 1800px; margin: 0 auto; padding: 24px 20px 48px; }
 
   header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    align-items: center;
     gap: 4px 12px;
     margin-bottom: 16px;
   }
   h1 { margin: 0; font-size: clamp(19px, 6vw, 23px); letter-spacing: -0.02em; }
-  .subtitle { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13.5px; }
   .header-right { display: inline-flex; align-items: center; gap: 8px; }
   .gh-link {
     display: inline-flex;
@@ -47,30 +47,19 @@
     justify-content: center;
     width: var(--ctrl-h);
     height: var(--ctrl-h);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: 8px;
     color: var(--muted);
-    transition: background .15s, color .15s, border-color .15s;
+    transition: background .15s, color .15s;
   }
-  .gh-link:hover {
-    background: var(--surface);
-    color: var(--text);
-    border-color: var(--border-strong);
-  }
+  .gh-link:hover { background: var(--hover-wash); color: var(--text); }
 
   .pill-group {
     display: inline-flex;
     align-items: center;
-    height: var(--ctrl-h);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 2px;
     gap: 2px;
   }
   .pill-btn {
-    height: 100%;
+    height: 28px;
     display: inline-flex;
     align-items: center;
     border: 0;
@@ -85,11 +74,11 @@
     white-space: nowrap;
     transition: background .15s, color .15s;
   }
-  .pill-btn:hover { color: var(--text); }
+  .pill-btn:hover { color: var(--text); background: var(--hover-wash); }
   .pill-btn.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+    font-weight: 600;
   }
 
   .preview-card {
@@ -112,8 +101,9 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 8px 12px;
   }
+  .bar-sep { width: 1px; height: 16px; background: var(--border-strong); }
   .width-control {
     display: inline-flex;
     align-items: center;
@@ -121,10 +111,6 @@
     gap: 7px;
     font-size: 12.5px;
     color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 0 10px;
   }
   .width-control input { width: 80px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   .width-val { font-family: var(--mono); font-size: 12px; min-width: 26px; text-align: right; color: var(--text); }
@@ -195,78 +181,170 @@
     transition: background .12s, opacity .12s, color .65s ease;
   }
   .blk:hover { background: rgba(76, 98, 107, 0.13); }
+  .blk.has-variants { cursor: pointer; }
   .blk:active { cursor: grabbing; }
   .blk.dragging { opacity: 0.3; }
-  .blk.drop-before::before,
-  .blk.drop-after::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    bottom: 2px;
-    width: 2px;
-    border-radius: 2px;
-    background: var(--accent);
+  .blk.drag-hidden { display: none; }
+  .drag-ghost {
+    position: fixed;
+    top: -100px;
+    left: -1000px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(76, 98, 107, 0.13);
+    color: #161616;
+    font: 14.5px/1.75 var(--mono);
+    white-space: pre;
+  }
+  .drop-slot {
+    display: inline-block;
     pointer-events: none;
   }
-  .blk.drop-before::before { left: -0.5ch; }
-  .blk.drop-after::after { right: -0.5ch; }
   .alert-dot { user-select: none; pointer-events: none; }
+  .blk:hover, .blk.menu-open { z-index: 2; }
+  .blk.has-variants:hover, .blk.menu-open { border-radius: 4px 0 0 4px; }
+  .blk.menu-open { background: rgba(76, 98, 107, 0.13); }
+  .blk-caret {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 1.9ch;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 0 4px 4px 0;
+    background: rgb(228, 230, 229);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .blk-caret svg { width: 13px; height: 13px; display: block; }
+  .blk:hover .blk-caret, .blk.menu-open .blk-caret { display: inline-flex; }
+  body.is-dragging .blk-caret { display: none !important; }
+
+  .variant-menu {
+    position: absolute;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 180px;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  }
+  .variant-menu[hidden] { display: none; }
+  .vm-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: 13px/1.4 var(--mono);
+    text-align: left;
+    white-space: pre;
+    cursor: pointer;
+  }
+  .vm-item:hover { background: var(--hover-wash); }
+  .vm-item.sel { background: var(--accent-soft); color: var(--accent-hover); }
+  .vm-check { font-family: inherit; min-width: 1ch; }
 
   /* Bottom component pool */
   .pool-section {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
   }
   .pool-head {
+    flex: none;
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 9px;
+    gap: 6px;
   }
   .pool-title {
     font-size: 12.5px;
     font-weight: 600;
     color: var(--muted);
   }
-  .pool-tip {
-    font-size: 12px;
+  .help {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
     color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: default;
+    outline: none;
+    transition: color .15s, border-color .15s;
   }
+  .help:hover, .help:focus-visible { color: var(--text); border-color: var(--accent-border); }
+  .help-tip {
+    position: absolute;
+    left: -8px;
+    top: calc(100% + 8px);
+    z-index: 40;
+    width: max-content;
+    max-width: min(340px, calc(100vw - 40px));
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: #2a2f36;
+    color: #eef1f5;
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.65;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-2px);
+    transition: opacity .12s, transform .12s, visibility .12s;
+    pointer-events: none;
+  }
+  .help-tip b { font-weight: 600; color: #fff; }
+  .help:hover .help-tip, .help:focus-visible .help-tip { opacity: 1; visibility: visible; transform: none; }
   .pool-drop {
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
-    min-height: 44px;
-    padding: 10px;
+    gap: 2px 4px;
+    flex: 1;
+    min-width: 0;
+    min-height: 34px;
+    align-items: center;
+    padding: 2px 4px;
     border-radius: 10px;
-    background: var(--surface-2);
-    border: 1px dashed var(--border-strong);
+    border: 1px dashed transparent;
     transition: background .15s, border-color .15s;
   }
+  body.is-dragging .pool-drop { border-color: var(--border-strong); }
   .pool-drop.drag-over {
     background: var(--accent-soft);
     border-color: var(--accent);
   }
   .pool-chip {
     display: inline-flex;
-    align-items: center;
+    align-items: baseline;
     gap: 6px;
-    padding: 4px 9px;
+    padding: 4px 8px;
     border-radius: 7px;
-    background: var(--surface);
-    border: 1px solid var(--border);
     cursor: grab;
     user-select: none;
-    transition: border-color .14s, background .14s, transform .12s, box-shadow .14s;
+    transition: background .14s, transform .12s;
   }
-  .pool-chip:hover {
-    border-color: var(--accent-border);
-    background: #fff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-  }
+  .pool-chip:hover { background: var(--hover-wash); }
   .pool-chip:active { cursor: grabbing; transform: scale(0.98); }
   .pool-chip .chip-sample {
     font: 13px/1.3 var(--mono);
@@ -276,6 +354,20 @@
     font-size: 11.5px;
     color: var(--muted);
   }
+  .chip-caret {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    margin: -2px -4px -2px -2px;
+    padding: 3px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip-caret svg { width: 14px; height: 14px; display: block; }
+  .pool-chip.menu-open { background: var(--hover-wash); }
   .pool-empty {
     font-size: 12.5px;
     color: var(--muted);
@@ -283,18 +375,26 @@
     padding: 0 4px;
   }
 
+  .lower-grid {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+  }
+  @media (max-width: 860px) {
+    .lower-grid { grid-template-columns: minmax(0, 1fr); }
+  }
   .styles-card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 14px 18px;
-    margin-bottom: 14px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: max-content auto;
     align-items: center;
-    gap: 12px 18px;
+    gap: 6px 16px;
   }
+  .styles-card .style-item { display: contents; }
   .style-item {
     display: inline-flex;
     align-items: center;
@@ -303,6 +403,42 @@
     font-weight: 600;
     color: var(--muted);
   }
+
+  .thresh-group {
+    display: inline-flex;
+    align-items: center;
+    height: var(--ctrl-h);
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .thresh-group .tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; }
+  .thresh-group .tag:first-child { margin-left: 0; }
+  .thresh-group .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
+  .thresh-group .tag.amber::before { background: rgb(214,150,30); }
+  .thresh-group .tag.red::before { background: rgb(208,42,48); }
+  .thresh-group input {
+    width: calc(3ch + 4px);
+    height: 24px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--border-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font: 13px var(--mono);
+    text-align: center;
+    -moz-appearance: textfield;
+    appearance: textfield;
+    transition: border-color .15s;
+  }
+  .thresh-group input::-webkit-outer-spin-button,
+  .thresh-group input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .thresh-group input:hover { border-bottom-color: var(--accent-border); }
+  .thresh-group input:focus { outline: none; border-bottom: 1.5px solid var(--accent); }
+  .thresh-group input.invalid { border-bottom-color: rgb(208,42,48); }
+  .thresh-group .unit { margin-left: 2px; }
 
   .output-card {
     background: var(--surface);
@@ -378,7 +514,6 @@
         <button class="pill-btn" data-lang="en">EN</button>
       </div>
     </div>
-    <p class="subtitle" data-i18n="subtitle">在下方浅色栏直接拖拽调整顺序，或从组件池拖入/拖出；上方深色预览实时联动，调好后复制指令发给 Agent 生效。</p>
   </header>
 
   <section class="preview-card">
@@ -389,12 +524,12 @@
           <button class="pill-btn" data-preset="compact">Compact</button>
           <button class="pill-btn" data-preset="pi">Pi-Agent</button>
         </div>
+        <span class="bar-sep" aria-hidden="true"></span>
         <div class="pill-group" role="group" aria-label="Rows" id="rows-group">
-          <button class="pill-btn" data-rows="1" data-i18n="rowSingle">单行融合</button>
+          <button class="pill-btn" data-rows="1" data-i18n="rowSingle">单行</button>
           <button class="pill-btn active" data-rows="2" data-i18n="rowDouble">双行</button>
         </div>
-      </div>
-      <div class="bar-group">
+        <span class="bar-sep" aria-hidden="true"></span>
         <label class="width-control">
           <span data-i18n="widthLabel">终端宽度</span>
           <input id="width-slider" type="range" min="48" max="120" value="120">
@@ -410,35 +545,74 @@
 
     <div class="pool-section">
       <div class="pool-head">
-        <span class="pool-title" data-i18n="poolTitle">组件池（拖到上方浅色栏添加，或点击快捷加入）</span>
-        <span class="pool-tip" data-i18n="poolTip">拖回池子 / 双击块可移除</span>
+        <span class="pool-title" data-i18n="poolTitle">组件池</span>
+        <span class="help" tabindex="0" aria-describedby="pool-help">?<span class="help-tip" id="pool-help" role="tooltip" data-i18n-tip="poolTip"></span></span>
       </div>
       <div class="pool-drop" id="block-pool"></div>
     </div>
   </section>
 
+  <div class="lower-grid">
   <section class="styles-card">
     <div class="style-item">
-      <span data-i18n="ctxAlert">Ctx 提醒</span>
+      <span data-i18n="ctxAlert">上下文占用提醒</span>
       <div class="pill-group" data-select="context">
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字</button>
+        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
         <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
       </div>
     </div>
     <div class="style-item">
-      <span data-i18n="cacheAlert">Cache 提醒</span>
+      <span data-i18n="ctxThresh">上下文变色阈值</span>
+      <div class="thresh-group">
+        <span class="tag amber" data-i18n="amber">变黄</span>
+        <input type="number" inputmode="numeric" min="1" max="100" step="1" data-thresh="contextAmber" aria-label="contextAmber">
+        <span class="tag red" data-i18n="red">变红</span>
+        <input type="number" inputmode="numeric" min="1" max="100" step="1" data-thresh="contextRed" aria-label="contextRed">
+        <span class="unit">%</span>
+      </div>
+    </div>
+    <div class="style-item">
+      <span data-i18n="cacheAlert">缓存过期提醒</span>
       <div class="pill-group" data-select="cache">
-        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点 ●</button>
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字</button>
+        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点变色</button>
+        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
         <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
+      </div>
+    </div>
+    <div class="style-item">
+      <span data-i18n="cacheThresh">缓存变色阈值</span>
+      <div class="thresh-group">
+        <span class="tag amber" data-i18n="amber">变黄</span>
+        <input type="number" inputmode="numeric" min="1" max="999" step="1" data-thresh="cacheAmber" aria-label="cacheAmber">
+        <span class="tag red" data-i18n="red">变红</span>
+        <input type="number" inputmode="numeric" min="1" max="999" step="1" data-thresh="cacheRed" aria-label="cacheRed">
+        <span data-i18n="unitMin" class="unit">分钟</span>
       </div>
     </div>
     <div class="style-item">
       <span data-i18n="quotaAlert">额度提醒</span>
       <div class="pill-group" data-select="quota">
-        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点 ●</button>
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字</button>
+        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点变色</button>
+        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
         <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
+      </div>
+    </div>
+    <div class="style-item">
+      <span data-i18n="quotaThresh">额度变色阈值</span>
+      <div class="thresh-group">
+        <span class="tag amber" data-i18n="amber">变黄</span>
+        <input type="number" inputmode="numeric" min="0" max="100" step="1" data-thresh="quotaAmber" aria-label="quotaAmber">
+        <span class="tag red" data-i18n="red">变红</span>
+        <input type="number" inputmode="numeric" min="0" max="100" step="1" data-thresh="quotaRed" aria-label="quotaRed">
+        <span data-i18n="unitLeft" class="unit">% 剩余</span>
+      </div>
+    </div>
+    <div class="style-item">
+      <span data-i18n="quotaMarkLabel">额度标记</span>
+      <div class="pill-group" data-select="quotaMark">
+        <button class="pill-btn" data-val="emoji">🕔 📅</button>
+        <button class="pill-btn" data-val="zh">伍 周</button>
+        <button class="pill-btn" data-val="en">5h wk</button>
       </div>
     </div>
     <div class="style-item">
@@ -465,74 +639,67 @@
     </div>
     <p class="output-hint" id="output-hint"></p>
   </section>
+  </div>
 </div>
+<div id="variant-menu" class="variant-menu" role="menu" hidden></div>
 
 <script>
-const BLOCK_ORDER = [
-  'shortcuts', 'model', 'effort',
-  'tokensIn', 'tokensOut', 'cacheRead',
-  'contextLabel', 'context', 'capacity', 'contextCompact',
-  'cacheLabel', 'cache', 'cacheCompact',
-  'quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h',
-  'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly',
-];
-
-const BLOCK_META = {
-  shortcuts:       { side: 'left',  row: 0, zh: '快捷键提示', en: 'Shortcuts' },
-  model:           { side: 'right', row: 0, zh: '模型名',     en: 'Model' },
-  effort:          { side: 'right', row: 0, zh: '思考档位',   en: 'Effort' },
-  tokensIn:        { side: 'left',  row: 1, zh: '累计输入',   en: 'Total In' },
-  tokensOut:       { side: 'left',  row: 1, zh: '累计输出',   en: 'Total Out' },
-  cacheRead:       { side: 'left',  row: 1, zh: '缓存读取',   en: 'Cache Read' },
-  contextLabel:    { side: 'left',  row: 1, zh: 'Ctx 标签',   en: 'Ctx Label' },
-  context:         { side: 'left',  row: 1, zh: '上下文%',    en: 'Context %' },
-  capacity:        { side: 'left',  row: 1, zh: '窗口容量',   en: 'Capacity' },
-  contextCompact:  { side: 'left',  row: 1, zh: '紧凑上下文', en: 'Compact Ctx' },
-  cacheLabel:      { side: 'left',  row: 1, zh: 'Cache 标签', en: 'Cache Label' },
-  cache:           { side: 'left',  row: 1, zh: '命中率%',    en: 'Cache Hit %' },
-  cacheCompact:    { side: 'left',  row: 1, zh: '紧凑命中率', en: 'Compact Hit' },
-  quotaGroup:      { side: 'right', row: 1, zh: '额度分组',   en: 'Quota Group' },
-  quota5hIcon:     { side: 'right', row: 1, zh: '5h 图标',    en: '5h Icon' },
-  quota5h:         { side: 'right', row: 1, zh: '5h 额度',    en: '5h Quota' },
-  reset5h:         { side: 'right', row: 1, zh: '5h 倒计时',  en: '5h Reset' },
-  quotaWeeklyIcon: { side: 'right', row: 1, zh: '周图标',     en: 'Weekly Icon' },
-  quotaWeekly:     { side: 'right', row: 1, zh: '周额度',     en: 'Weekly Quota' },
-  resetWeekly:     { side: 'right', row: 1, zh: '周倒计时',   en: 'Weekly Reset' },
+// Each group is one thing on the statusline; its variants are fixed runs of the
+// renderer's atomic block ids, so the exported layout format is unchanged.
+const W5 = ['quota5hIcon', 'quota5h', 'reset5h'];
+const WK = ['quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly'];
+const GROUPS = {
+  shortcuts:   { side: 'left',  row: 0, zh: '快捷键提示', en: 'Shortcuts', variants: { _: ['shortcuts'] } },
+  model:       { side: 'right', row: 0, zh: '模型', en: 'Model', variants: { full: ['model', 'effort'], name: ['model'] } },
+  tokens:      { side: 'left',  row: 1, zh: 'Token 用量', en: 'Tokens', variants: { both: ['tokensIn', 'tokensOut'], in: ['tokensIn'], out: ['tokensOut'] } },
+  cacheRead:   { side: 'left',  row: 1, zh: '缓存读取', en: 'Cache Read', variants: { _: ['cacheRead'] } },
+  context:     { side: 'left',  row: 1, zh: '上下文', en: 'Context', variants: {
+    full: ['contextLabel', 'context', 'capacity'], pctCap: ['context', 'capacity'], labelPct: ['contextLabel', 'context'],
+    pct: ['context'], compact: ['contextCompact'] } },
+  cache:       { side: 'left',  row: 1, zh: '缓存命中', en: 'Cache Hit', variants: { full: ['cacheLabel', 'cache'], pct: ['cache'], compact: ['cacheCompact'] } },
+  quotaGroup:  { side: 'right', row: 1, zh: '额度组名', en: 'Quota Group', variants: { _: ['quotaGroup'] } },
+  quota5h:     { side: 'right', row: 1, zh: '5 小时额度', en: '5h Quota', variants: {
+    full: W5, iconPct: [W5[0], W5[1]], pctReset: [W5[1], W5[2]], pct: [W5[1]] } },
+  quotaWeekly: { side: 'right', row: 1, zh: '周额度', en: 'Weekly Quota', variants: {
+    full: WK, iconPct: [WK[0], WK[1]], pctReset: [WK[1], WK[2]], pct: [WK[1]] } },
 };
+const GROUP_ORDER = Object.keys(GROUPS);
+const META_GROUPS = new Set(['shortcuts', 'model']);
+const QUOTA_GROUPS = new Set(['quotaGroup', 'quota5h', 'quotaWeekly']);
+const CARET_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FULL_OPTS = { withCountdown: true, withShortcuts: true, withQuotaGroup: true };
+const firstVariant = g => Object.keys(GROUPS[g].variants)[0];
+const hasVariants = g => Object.keys(GROUPS[g].variants).length > 1;
+const item = (g, v = firstVariant(g)) => ({ g, v });
+const atomsOf = it => GROUPS[it.g].variants[it.v] || [];
 
-const META_BLOCKS = new Set(['shortcuts', 'model', 'effort']);
-const CACHE_BLOCKS = new Set(['cacheLabel', 'cache', 'cacheCompact']);
-const QUOTA_BLOCKS = new Set(['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']);
-
+// Each preset has a 2-row and a 1-row layout; `native` is the row count the
+// statusline's own mode of that name renders without an explicit layout.
+const ROW_META = { left: [item('shortcuts')], right: [item('model')] };
 const PRESETS = {
   standard: {
     alerts: { context: 'text', cache: 'dot', quota: 'dot' },
-    layout: [
-      { left: ['shortcuts'], right: ['model', 'effort'] },
-      {
-        left: ['contextLabel', 'context', 'capacity', 'cacheLabel', 'cache'],
-        right: ['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly'],
-      },
-    ],
+    native: 2,
+    layouts: {
+      2: [ROW_META, { left: [item('context'), item('cache')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly')] }],
+      1: [{ left: [item('context'), item('cache')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly'), item('model')] }],
+    },
   },
   compact: {
     alerts: { context: 'text', cache: 'dot', quota: 'dot' },
-    layout: [
-      { left: ['shortcuts'], right: ['model', 'effort'] },
-      {
-        left: ['context', 'capacity'],
-        right: ['quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly'],
-      },
-    ],
+    native: 2,
+    layouts: {
+      2: [ROW_META, { left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly')] }],
+      1: [{ left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly'), item('model', 'name')] }],
+    },
   },
   pi: {
     alerts: { context: 'text', cache: 'off', quota: 'off' },
-    layout: [
-      {
-        left: ['tokensIn', 'tokensOut', 'cacheRead', 'cacheCompact', 'contextCompact'],
-        right: ['quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly', 'model', 'effort'],
-      },
-    ],
+    native: 1,
+    layouts: {
+      2: [ROW_META, { left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly')] }],
+      1: [{ left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly'), item('model')] }],
+    },
   },
 };
 
@@ -540,6 +707,14 @@ const PALETTES = {
   light: { body: 'rgb(22,22,22)', muted: 'rgb(91,107,115)', neutral: 'rgb(138,144,151)', amber: 'rgb(152,97,0)', red: 'rgb(208,42,48)' },
   dark: { body: 'rgb(241,243,245)', muted: 'rgb(185,195,208)', neutral: 'rgb(185,195,208)', amber: 'rgb(255,209,102)', red: 'rgb(255,133,133)' },
 };
+
+const DEFAULT_THRESHOLDS = { cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 };
+const THRESHOLD_LIMITS = { cacheAmber: [1, 999], cacheRed: [1, 999], contextAmber: [1, 100], contextRed: [1, 100], quotaAmber: [0, 100], quotaRed: [0, 100] };
+// Quota counts remaining %, so its red point sits at or below yellow.
+const quotaToneOf = pct => pct <= state.thresholds.quotaRed ? 'red' : pct <= state.thresholds.quotaAmber ? 'amber' : 'neutral';
+const THRESHOLD_KEYS = Object.keys(DEFAULT_THRESHOLDS);
+
+const QUOTA_MARKS = { emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] };
 
 const KNOWN_BUCKETS = {
   'gemini-5h': ['Gemini', '5h'],
@@ -551,7 +726,7 @@ const KNOWN_BUCKETS = {
 
 const SCENARIOS = {
   normal: {
-    ageSec: 60,
+    ageSec: 0,
     sessionCacheRead: 483000,
     payload: {
       model: { id: 'gemini-neon', display_name: 'Gemini 4 Neon', effort: 'medium' },
@@ -612,15 +787,21 @@ const SCENARIO_ORDER = ['normal', 'yellow', 'red'];
 
 const I18N = {
   zh: {
-    subtitle: '在下方浅色栏直接拖拽调整顺序，或从组件池拖入/拖出；上方深色预览实时联动，调好后复制指令发给 Agent 生效。',
-    rowSingle: '单行融合', rowDouble: '双行',
+    rowSingle: '单行', rowDouble: '双行',
     widthLabel: '终端宽度',
-    poolTitle: '组件池（拖到上方浅色栏添加，或点击快捷加入）',
-    poolTip: '拖回池子 / 双击块可移除',
-    poolEmpty: '所有组件均已放入状态栏；可将上方任意块拖回此处移除。',
-    ctxAlert: 'Ctx 提醒', cacheAlert: 'Cache 提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
-    optDot: '圆点 ●', optText: '文字', optOff: '关闭',
-    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰',
+    poolTitle: '组件池',
+    poolTip: [
+      ['加入', '点击组件池里的组件，或拖到浅色栏'],
+      ['移除', '双击浅色栏里的组件，或拖到组件池'],
+      ['调整顺序', '拖拽组件'],
+      ['调整样式', '点击组件'],
+    ],
+    variantTip: '调整样式',
+    poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
+    ctxAlert: '上下文占用提醒', cacheAlert: '缓存过期提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
+    optDot: '圆点变色', optText: '文字变色', optOff: '关闭',
+    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', quotaMarkLabel: '额度标记',
+    cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent (/capsule-guide)', tabCli: '终端命令 (settings.mjs)',
     copyTip: '复制', copiedTip: '已复制',
     hintAgent: '直接粘贴到 Antigravity 对话中发送，已安装 /capsule-guide skill 的 Agent 会自动调用本地 helper 生效。',
@@ -629,15 +810,21 @@ const I18N = {
     emptyLine: '（当前行为空，可从下方组件池拖入）',
   },
   en: {
-    subtitle: 'Drag blocks directly in the light terminal below to reorder or drag from the pool; the dark preview above updates live.',
     rowSingle: 'Single Row', rowDouble: 'Two Rows',
     widthLabel: 'Width',
-    poolTitle: 'Block Pool (drag into the light bar above, or click to add)',
-    poolTip: 'Drag back to pool or double-click to remove',
+    poolTitle: 'Block Pool',
+    poolTip: [
+      ['Add', 'click a block in the pool, or drag it into the light bar'],
+      ['Remove', 'double-click a block in the light bar, or drag it to the pool'],
+      ['Reorder', 'drag a block'],
+      ['Change style', 'click a block'],
+    ],
+    variantTip: 'Change style',
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
-    ctxAlert: 'Ctx Alert', cacheAlert: 'Cache Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
+    ctxAlert: 'Ctx Usage Alert', cacheAlert: 'Cache Expiry Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
     optDot: 'Dot ●', optText: 'Text', optOff: 'Off',
-    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray',
+    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', quotaMarkLabel: 'Quota Marker',
+    cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent (/capsule-guide)', tabCli: 'Terminal CLI (settings.mjs)',
     copyTip: 'Copy', copiedTip: 'Copied',
     hintAgent: 'Paste directly into Antigravity chat. With /capsule-guide installed, your agent applies it via the local helper.',
@@ -655,10 +842,12 @@ let dragData = null;
 
 const state = {
   textColor: 'inherit',
+  quotaMark: 'emoji',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
-  layout: structuredClone(PRESETS.standard.layout),
+  layout: structuredClone(PRESETS.standard.layouts[2]),
+  thresholds: { ...DEFAULT_THRESHOLDS },
 };
 
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -699,16 +888,14 @@ function shortModel(name) {
   const stripped = name.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
   return stripped || name;
 }
-function usedBlockSet() {
-  const s = new Set();
-  for (const row of state.layout) {
-    for (const id of row.left) s.add(id);
-    for (const id of row.right) s.add(id);
-  }
-  return s;
+function layoutItems() {
+  return state.layout.flatMap(row => [...row.left, ...row.right]);
 }
+function usedAtomSet() { return new Set(layoutItems().flatMap(atomsOf)); }
+function usedGroupSet() { return new Set(layoutItems().map(it => it.g)); }
+function findItem(g) { return layoutItems().find(it => it.g === g) || null; }
 function quotaTone(payload) {
-  const used = usedBlockSet();
+  const used = usedAtomSet();
   let shortTone = 'neutral';
   for (const [id, bucket] of Object.entries(payload.quota || {})) {
     const meta = KNOWN_BUCKETS[id];
@@ -717,7 +904,7 @@ function quotaTone(payload) {
     if (kind === '5h' && !used.has('quota5h') && !used.has('quota5hIcon') && !used.has('reset5h')) continue;
     if (kind === 'weekly' && !used.has('quotaWeekly') && !used.has('quotaWeeklyIcon') && !used.has('resetWeekly')) continue;
     const pct = Math.round(bucket.remaining_fraction * 100);
-    const tone = pct <= 10 ? 'red' : pct <= 25 ? 'amber' : 'neutral';
+    const tone = quotaToneOf(pct);
     if (kind === 'weekly' && tone === 'red') return 'red';
     if (kind === '5h') shortTone = tone;
   }
@@ -725,15 +912,25 @@ function quotaTone(payload) {
 }
 
 function scenarioData(sc, theme) {
-  const p = sc.payload;
+  const t = state.thresholds;
+  const p = structuredClone(sc.payload);
+  if (scenarioKey === 'yellow') {
+    p.quota['gemini-5h'].remaining_fraction = t.quotaAmber / 100;
+    p.quota['gemini-weekly'].remaining_fraction = Math.max(t.quotaAmber - 6, t.quotaRed + 1, 0) / 100;
+  } else if (scenarioKey === 'red') {
+    p.quota['gemini-weekly'].remaining_fraction = t.quotaRed / 100;
+  }
   const ctx = p.context_window;
   const u = ctx.current_usage;
-  const pctNum = ctx.used_percentage;
+  // Yellow/red demo frames sit exactly on the configured thresholds.
+  const pctNum = scenarioKey === 'yellow' ? t.contextAmber : scenarioKey === 'red' ? t.contextRed : ctx.used_percentage;
+  const ageSec = scenarioKey === 'yellow' ? t.cacheAmber * 60 : scenarioKey === 'red' ? t.cacheRed * 60 : sc.ageSec;
   const pct = `${pctNum.toFixed(1)}%`;
   const capRaw = formatTokens(ctx.context_window_size);
   const hit = `${(u.cache_read_input_tokens / (u.input_tokens + u.cache_read_input_tokens) * 100).toFixed(1)}%`;
-  const ctxColor = state.context === 'text' && pctNum >= 75 ? PALETTES[theme][pctNum >= 90 ? 'red' : 'amber'] : '';
-  const cacheTone = sc.ageSec >= 240 ? 'red' : sc.ageSec >= 180 ? 'amber' : 'neutral';
+  const ctxTone = pctNum >= t.contextRed ? 'red' : pctNum >= t.contextAmber ? 'amber' : 'neutral';
+  const ctxColor = state.context === 'text' && ctxTone !== 'neutral' ? PALETTES[theme][ctxTone] : '';
+  const cacheTone = ageSec >= t.cacheRed * 60 ? 'red' : ageSec >= t.cacheAmber * 60 ? 'amber' : 'neutral';
   const cacheTextColor = state.cache === 'text' && cacheTone !== 'neutral' ? PALETTES[theme][cacheTone] : '';
   const cacheDotColor = PALETTES[theme][cacheTone];
   const quotaDotColor = PALETTES[theme][quotaTone(p)];
@@ -741,8 +938,10 @@ function scenarioData(sc, theme) {
   const bw = p.quota['gemini-weekly'];
   const p5h = Math.round(b5h.remaining_fraction * 100);
   const pw = Math.round(bw.remaining_fraction * 100);
-  const q5hColor = state.quota === 'text' && p5h <= 25 ? PALETTES[theme][p5h <= 10 ? 'red' : 'amber'] : '';
-  const qwColor = state.quota === 'text' && pw <= 25 ? PALETTES[theme][pw <= 10 ? 'red' : 'amber'] : '';
+  const q5hTone = quotaToneOf(p5h);
+  const qwTone = quotaToneOf(pw);
+  const q5hColor = state.quota === 'text' && q5hTone !== 'neutral' ? PALETTES[theme][q5hTone] : '';
+  const qwColor = state.quota === 'text' && qwTone !== 'neutral' ? PALETTES[theme][qwTone] : '';
   return {
     p, pct, capRaw, hit, ctxColor, cacheTextColor, cacheDotColor, quotaDotColor,
     q5hText: `${p5h}%`, q5hColor, r5h: resetText(b5h),
@@ -792,47 +991,58 @@ function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShort
       if (!opts.withQuotaGroup) return null;
       return { id, plain: 'Gemini', html: 'Gemini' };
     case 'quota5hIcon':
-      return { id, plain: '🕔', html: '🕔' };
+      return { id, plain: QUOTA_MARKS[state.quotaMark][0], html: esc(QUOTA_MARKS[state.quotaMark][0]) };
     case 'quota5h':
       return { id, plain: d.q5hText, html: slot('q5h', d.q5hText, d.q5hColor) };
     case 'reset5h':
       if (!opts.withCountdown) return null;
-      return { id, plain: d.r5h, html: esc(d.r5h) };
+      return { id, plain: d.r5h, html: esc(d.r5h), attach: prevId === 'quota5h' };
     case 'quotaWeeklyIcon':
-      return { id, plain: '📅', html: '📅' };
+      return { id, plain: QUOTA_MARKS[state.quotaMark][1], html: esc(QUOTA_MARKS[state.quotaMark][1]) };
     case 'quotaWeekly':
       return { id, plain: d.qwText, html: slot('qw', d.qwText, d.qwColor) };
     case 'resetWeekly':
       if (!opts.withCountdown) return null;
-      return { id, plain: d.rw, html: esc(d.rw) };
+      return { id, plain: d.rw, html: esc(d.rw), attach: prevId === 'quotaWeekly' };
     default:
       return null;
   }
 }
 
-function buildSideItems(ids, d, opts) {
-  const items = [];
+function renderGroup(it, d, opts = FULL_OPTS) {
+  const pieces = [];
   let prev = null;
-  for (const id of ids) {
+  for (const id of atomsOf(it)) {
     const piece = renderBlockPiece(id, prev, d, opts);
-    if (piece) { items.push(piece); prev = id; }
+    if (piece) { pieces.push(piece); prev = id; }
+  }
+  if (!pieces.length) return null;
+  // A countdown sits right against its percentage: "96%(2h 26m)".
+  const join = key => pieces.map((p, i) => (i && !p.attach ? ' ' : '') + p[key]).join('');
+  return { g: it.g, v: it.v, plain: join('plain'), html: join('html') };
+}
+
+function buildSideItems(groupItems, d, opts) {
+  const items = [];
+  for (const it of groupItems) {
+    const r = renderGroup(it, d, opts);
+    if (r) items.push(r);
   }
   if (state.cache === 'dot') {
-    let lastCache = -1;
-    for (let i = 0; i < items.length; i++) if (CACHE_BLOCKS.has(items[i].id)) lastCache = i;
+    const lastCache = items.findLastIndex(it => it.g === 'cache');
     if (lastCache >= 0) {
       items.splice(lastCache + 1, 0, {
-        id: '__cacheDot',
+        g: '__cacheDot',
         plain: '●',
         html: `<span class="alert-dot" data-slot="cacheDot" style="color:${d.cacheDotColor}">●</span>`,
       });
     }
   }
   if (state.quota === 'dot') {
-    const firstQuota = items.findIndex(it => QUOTA_BLOCKS.has(it.id));
+    const firstQuota = items.findIndex(it => QUOTA_GROUPS.has(it.g));
     if (firstQuota >= 0) {
       items.splice(firstQuota, 0, {
-        id: '__quotaDot',
+        g: '__quotaDot',
         plain: '●',
         html: `<span class="alert-dot" data-slot="quotaDot" style="color:${d.quotaDotColor}">●</span>`,
       });
@@ -848,8 +1058,8 @@ function renderDarkPreview() {
   const baseColor = state.textColor === 'fixed' ? PALETTES.dark.body : state.textColor === 'muted' ? PALETTES.dark.muted : null;
 
   const rowsHtml = state.layout.map(row => {
-    const allIds = [...row.left, ...row.right];
-    const isPureMeta = state.layout.length > 1 && allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
+    const allItems = [...row.left, ...row.right];
+    const isPureMeta = state.layout.length > 1 && allItems.length > 0 && allItems.every(it => META_GROUPS.has(it.g));
     let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true };
     let leftItems = buildSideItems(row.left, d, opts);
     let rightItems = buildSideItems(row.right, d, opts);
@@ -894,18 +1104,20 @@ function renderLightEditor() {
   const d = scenarioData(sc, 'light');
   const width = Math.max(1, termWidth - 2);
   const baseColor = state.textColor === 'fixed' ? PALETTES.light.body : state.textColor === 'muted' ? PALETTES.light.muted : null;
-  const opts = { withCountdown: true, withShortcuts: true, withQuotaGroup: true };
+  const opts = FULL_OPTS;
 
   const rowsHtml = state.layout.map((row, rowIdx) => {
-    const allIds = [...row.left, ...row.right];
-    const isPureMeta = state.layout.length > 1 && allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
+    const allItems = [...row.left, ...row.right];
+    const isPureMeta = state.layout.length > 1 && allItems.length > 0 && allItems.every(it => META_GROUPS.has(it.g));
     const renderZone = side => {
       const items = buildSideItems(row[side], d, opts);
       const inner = items.map(it => {
-        if (it.id.startsWith('__')) return it.html;
-        const meta = BLOCK_META[it.id];
-        const title = `${meta[lang]} (${it.id})`;
-        return `<span class="blk" draggable="true" data-block="${it.id}" data-row="${rowIdx}" data-side="${side}" title="${esc(title)}">${it.html}</span>`;
+        if (it.g.startsWith('__')) return it.html;
+        const multi = hasVariants(it.g);
+        const caret = multi
+          ? `<button type="button" class="blk-caret" data-caret="${it.g}" draggable="false" tabindex="-1" aria-label="${esc(I18N[lang].variantTip)}">${CARET_SVG}</button>`
+          : '';
+        return `<span class="blk${multi ? ' has-variants' : ''}" draggable="true" data-block="${it.g}" data-row="${rowIdx}" data-side="${side}" title="${esc(GROUPS[it.g][lang])}">${it.html}${caret}</span>`;
       }).join('');
       return `<div class="zone ${side}" data-zone-row="${rowIdx}" data-zone-side="${side}">${inner}</div>`;
     };
@@ -918,11 +1130,12 @@ function renderLightEditor() {
   wireEditorDrag(el);
 }
 
+const poolVariant = {};
+
 function renderPool() {
-  const sc = SCENARIOS[scenarioKey];
-  const d = scenarioData(sc, 'light');
-  const used = usedBlockSet();
-  const unused = BLOCK_ORDER.filter(id => !used.has(id));
+  const d = scenarioData(SCENARIOS[scenarioKey], 'light');
+  const used = usedGroupSet();
+  const unused = GROUP_ORDER.filter(g => !used.has(g));
   const pool = document.getElementById('block-pool');
 
   if (!unused.length) {
@@ -930,97 +1143,199 @@ function renderPool() {
     return;
   }
 
-  pool.innerHTML = unused.map(id => {
-    const prev = id === 'effort' ? 'model' : null;
-    const sample = renderBlockPiece(id, prev, d)?.plain || id;
-    const desc = BLOCK_META[id][lang];
-    return `<div class="pool-chip" draggable="true" data-pool-block="${id}" title="${esc(desc)}"><span class="chip-sample">${esc(sample)}</span><span class="chip-desc">${esc(desc)}</span></div>`;
+  pool.innerHTML = unused.map(g => {
+    const v = poolVariant[g] || firstVariant(g);
+    const sample = renderGroup({ g, v }, d)?.plain || g;
+    const desc = GROUPS[g][lang];
+    const caret = hasVariants(g)
+      ? `<button type="button" class="chip-caret" data-caret="${g}" draggable="false" aria-label="${esc(I18N[lang].variantTip)}">${CARET_SVG}</button>`
+      : '';
+    return `<div class="pool-chip" draggable="true" data-pool-block="${g}" title="${esc(desc)}"><span class="chip-sample">${esc(sample)}</span><span class="chip-desc">${esc(desc)}</span>${caret}</div>`;
   }).join('');
 
   pool.querySelectorAll('.pool-chip').forEach(chip => {
-    const id = chip.dataset.poolBlock;
+    const g = chip.dataset.poolBlock;
+    const current = () => ({ g, v: poolVariant[g] || firstVariant(g) });
     chip.addEventListener('dragstart', e => {
-      dragData = { id, source: 'pool' };
+      closeVariantMenu();
+      const sample = renderGroup(current(), scenarioData(SCENARIOS[scenarioKey], 'light'))?.plain || '';
+      dragData = { item: current(), source: 'pool', width: `${displayWidth(sample)}ch` };
+      // Drag only the block text (no description), as it will look in the bar.
+      const ghost = document.createElement('span');
+      ghost.className = 'drag-ghost';
+      ghost.textContent = sample;
+      document.body.appendChild(ghost);
+      e.dataTransfer.setDragImage(ghost, 12, ghost.offsetHeight / 2);
+      setTimeout(() => ghost.remove());
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', id);
+      e.dataTransfer.setData('text/plain', g);
       requestAnimationFrame(() => document.body.classList.add('is-dragging'));
     });
     chip.addEventListener('dragend', finishDrag);
-    chip.addEventListener('click', () => {
-      const meta = BLOCK_META[id];
+    chip.addEventListener('click', e => {
+      if (e.target.closest('[data-caret]')) return;
+      const meta = GROUPS[g];
       const targetRow = state.layout.length === 1 ? 0 : Math.min(meta.row, state.layout.length - 1);
-      state.layout[targetRow][meta.side].push(id);
+      state.layout[targetRow][meta.side].push(current());
       syncUI();
+    });
+    chip.querySelector('[data-caret]')?.addEventListener('click', e => {
+      e.stopPropagation();
+      openVariantMenu(chip, g, current().v, v => { poolVariant[g] = v; syncUI(); });
     });
   });
 }
 
-function removeBlockFromLayout(id) {
+function removeBlockFromLayout(g) {
   for (const row of state.layout) {
-    row.left = row.left.filter(x => x !== id);
-    row.right = row.right.filter(x => x !== id);
+    row.left = row.left.filter(x => x.g !== g);
+    row.right = row.right.filter(x => x.g !== g);
   }
 }
 
-function moveBlock(id, targetRow, targetSide, targetIndex) {
-  removeBlockFromLayout(id);
+function moveBlock(it, targetRow, targetSide, targetIndex) {
+  removeBlockFromLayout(it.g);
   const arr = state.layout[targetRow][targetSide];
   const idx = Math.max(0, Math.min(targetIndex, arr.length));
-  arr.splice(idx, 0, id);
+  arr.splice(idx, 0, it);
 }
 
+function closeVariantMenu() {
+  const menu = document.getElementById('variant-menu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  menu.innerHTML = '';
+  delete menu.dataset.group;
+  document.querySelectorAll('.menu-open').forEach(el => el.classList.remove('menu-open'));
+}
+
+function openVariantMenu(anchor, g, current, onPick) {
+  const menu = document.getElementById('variant-menu');
+  const sameOpen = !menu.hidden && menu.dataset.group === g;
+  closeVariantMenu();
+  if (sameOpen) return;
+  const d = scenarioData(SCENARIOS[scenarioKey], 'light');
+  menu.dataset.group = g;
+  menu.innerHTML = Object.keys(GROUPS[g].variants).map(v => {
+    const sample = renderGroup({ g, v }, d)?.plain || v;
+    const sel = v === current;
+    return `<button type="button" class="vm-item${sel ? ' sel' : ''}" data-v="${v}"><span>${esc(sample)}</span><span class="vm-check">${sel ? '✓' : ''}</span></button>`;
+  }).join('');
+  menu.hidden = false;
+  anchor.classList.add('menu-open');
+  const r = anchor.getBoundingClientRect();
+  const maxLeft = document.documentElement.clientWidth - menu.offsetWidth - 8;
+  menu.style.left = `${Math.max(8, Math.min(r.left, maxLeft)) + scrollX}px`;
+  menu.style.top = `${r.bottom + scrollY + 4}px`;
+  menu.querySelectorAll('[data-v]').forEach(btn => btn.addEventListener('click', () => {
+    closeVariantMenu();
+    if (btn.dataset.v !== current) onPick(btn.dataset.v);
+  }));
+}
+
+document.addEventListener('mousedown', e => {
+  const menu = document.getElementById('variant-menu');
+  if (menu && !menu.hidden && !menu.contains(e.target) && !e.target.closest('[data-caret], .blk.menu-open')) closeVariantMenu();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVariantMenu(); });
+window.addEventListener('resize', closeVariantMenu);
+
 function clearDropIndicators() {
-  document.querySelectorAll('.drop-before, .drop-after, .drag-over').forEach(el => {
-    el.classList.remove('drop-before', 'drop-after', 'drag-over');
-  });
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
 }
 
 function finishDrag() {
   dragData = null;
   document.body.classList.remove('is-dragging');
-  document.querySelectorAll('.blk.dragging').forEach(el => el.classList.remove('dragging'));
+  document.querySelectorAll('.blk.dragging, .blk.drag-hidden').forEach(el => el.classList.remove('dragging', 'drag-hidden'));
+  document.querySelectorAll('.drop-slot').forEach(el => el.remove());
   clearDropIndicators();
+}
+
+// Animate blocks from where they were to where they are now (FLIP), so the
+// row visibly makes room instead of jumping.
+function withFlip(mutate) {
+  const els = [...document.querySelectorAll('#light-editor .blk[data-block], #light-editor .alert-dot')];
+  const before = new Map(els.map(el => [el, el.getBoundingClientRect()]));
+  mutate();
+  for (const el of els) {
+    const a = before.get(el);
+    const b = el.getBoundingClientRect();
+    if (!b.width) continue;
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    if (!dx && !dy) continue;
+    el.style.transition = 'none';
+    el.style.transform = `translate(${dx}px, ${dy}px)`;
+    el.getBoundingClientRect();
+    el.style.transition = 'transform .16s ease';
+    el.style.transform = '';
+  }
+}
+
+function dropSlot() {
+  let slot = document.querySelector('.drop-slot');
+  if (!slot) {
+    slot = document.createElement('span');
+    slot.className = 'drop-slot';
+    slot.style.width = dragData.width;
+    slot.innerHTML = '&nbsp;';
+  }
+  return slot;
+}
+
+function placeSlot(zone, refNode) {
+  const slot = dropSlot();
+  if (slot.parentNode === zone && slot.nextSibling === refNode) return;
+  withFlip(() => zone.insertBefore(slot, refNode));
+}
+
+function removeSlot() {
+  const slot = document.querySelector('.drop-slot');
+  if (slot) withFlip(() => slot.remove());
+}
+
+function slotIndex(zone) {
+  let idx = 0;
+  for (const el of zone.children) {
+    if (el.classList.contains('drop-slot')) return idx;
+    if (el.matches('.blk[data-block]:not(.drag-hidden)')) idx++;
+  }
+  return idx;
 }
 
 function wireEditorDrag(editorEl) {
   editorEl.querySelectorAll('.blk[data-block]').forEach(blk => {
-    const id = blk.dataset.block;
+    const g = blk.dataset.block;
     blk.addEventListener('dragstart', e => {
-      dragData = { id, source: 'editor', row: Number(blk.dataset.row), side: blk.dataset.side };
+      closeVariantMenu();
+      dragData = { item: { ...findItem(g) }, source: 'editor', width: `${blk.getBoundingClientRect().width}px` };
       e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData('text/plain', id);
+      e.dataTransfer.setData('text/plain', g);
       blk.classList.add('dragging');
-      requestAnimationFrame(() => document.body.classList.add('is-dragging'));
+      // After the browser has taken the drag image, swap the block for an empty slot.
+      setTimeout(() => {
+        if (!dragData) return;
+        document.body.classList.add('is-dragging');
+        blk.parentNode.insertBefore(dropSlot(), blk);
+        blk.classList.add('drag-hidden');
+      });
     });
     blk.addEventListener('dragend', finishDrag);
-    blk.addEventListener('dblclick', () => {
-      removeBlockFromLayout(id);
+    blk.addEventListener('dblclick', e => {
+      if (e.target.closest('[data-caret]')) return;
+      removeBlockFromLayout(g);
       syncUI();
     });
-    blk.addEventListener('dragover', e => {
-      if (!dragData || dragData.id === id) return;
-      e.preventDefault();
+  });
+
+  // Clicking a multi-style block (or its ▾) opens the style menu.
+  editorEl.querySelectorAll('.blk.has-variants').forEach(blk => {
+    blk.addEventListener('click', e => {
       e.stopPropagation();
-      clearDropIndicators();
-      const rect = blk.getBoundingClientRect();
-      const before = e.clientX < rect.left + rect.width / 2;
-      blk.classList.add(before ? 'drop-before' : 'drop-after');
-      blk.closest('.zone')?.classList.add('drag-over');
-    });
-    blk.addEventListener('drop', e => {
-      if (!dragData) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const targetRow = Number(blk.dataset.row);
-      const targetSide = blk.dataset.side;
-      const rect = blk.getBoundingClientRect();
-      const before = e.clientX < rect.left + rect.width / 2;
-      const arr = state.layout[targetRow][targetSide].filter(x => x !== dragData.id);
-      const anchorIdx = arr.indexOf(id);
-      const insertIdx = anchorIdx < 0 ? arr.length : (before ? anchorIdx : anchorIdx + 1);
-      moveBlock(dragData.id, targetRow, targetSide, insertIdx);
-      finishDrag();
-      syncUI();
+      const it = findItem(blk.dataset.block);
+      if (!it) return;
+      openVariantMenu(blk, it.g, it.v, v => { it.v = v; syncUI(); });
     });
   });
 
@@ -1028,16 +1343,30 @@ function wireEditorDrag(editorEl) {
     zone.addEventListener('dragover', e => {
       if (!dragData) return;
       e.preventDefault();
-      clearDropIndicators();
-      zone.classList.add('drag-over');
+      if (!zone.classList.contains('drag-over')) {
+        clearDropIndicators();
+        zone.classList.add('drag-over');
+      }
+      const over = e.target.closest('.blk[data-block]');
+      if (over && zone.contains(over) && !over.classList.contains('drag-hidden')) {
+        const rect = over.getBoundingClientRect();
+        const before = e.clientX < rect.left + rect.width / 2;
+        placeSlot(zone, before ? over : over.nextSibling);
+        return;
+      }
+      if (e.target.closest('.drop-slot')) return;
+      const blocks = [...zone.querySelectorAll('.blk[data-block]:not(.drag-hidden)')];
+      if (!blocks.length) { placeSlot(zone, null); return; }
+      if (e.clientX < blocks[0].getBoundingClientRect().left) placeSlot(zone, zone.firstChild);
+      else if (e.clientX > blocks.at(-1).getBoundingClientRect().right) placeSlot(zone, null);
     });
     zone.addEventListener('drop', e => {
       if (!dragData) return;
       e.preventDefault();
       const targetRow = Number(zone.dataset.zoneRow);
       const targetSide = zone.dataset.zoneSide;
-      const arr = state.layout[targetRow][targetSide].filter(x => x !== dragData.id);
-      moveBlock(dragData.id, targetRow, targetSide, arr.length);
+      const idx = zone.querySelector('.drop-slot') ? slotIndex(zone) : state.layout[targetRow][targetSide].length;
+      moveBlock(dragData.item, targetRow, targetSide, idx);
       finishDrag();
       syncUI();
     });
@@ -1050,66 +1379,90 @@ function wirePoolDrop() {
     if (!dragData || dragData.source !== 'editor') return;
     e.preventDefault();
     clearDropIndicators();
+    removeSlot();
     pool.classList.add('drag-over');
   });
   pool.addEventListener('dragleave', () => pool.classList.remove('drag-over'));
   pool.addEventListener('drop', e => {
     if (!dragData || dragData.source !== 'editor') return;
     e.preventDefault();
-    removeBlockFromLayout(dragData.id);
+    removeBlockFromLayout(dragData.item.g);
     finishDrag();
     syncUI();
   });
 }
 
-function layoutSpec(layout) {
-  return layout.map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
+function atomicLayout(layout) {
+  return layout.map(r => ({ left: r.left.flatMap(atomsOf), right: r.right.flatMap(atomsOf) }));
 }
 
-function matchingPreset() {
+function layoutSpec(layout) {
+  return atomicLayout(layout).map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
+}
+
+// Which of the 6 preset layouts (3 presets x 1/2 rows) the current layout is, if any.
+function presetMatch() {
   const cur = layoutSpec(state.layout);
-  for (const name of ['standard', 'compact', 'pi']) {
-    if (layoutSpec(PRESETS[name].layout) === cur) return name;
+  for (const name of Object.keys(PRESETS)) {
+    for (const rows of [2, 1]) {
+      if (layoutSpec(PRESETS[name].layouts[rows]) === cur) return { name, rows, native: PRESETS[name].native === rows };
+    }
   }
   return null;
 }
 
+function matchingPreset() { return presetMatch()?.name ?? null; }
+
 function isExactDefault() {
-  return matchingPreset() === 'standard'
+  const m = presetMatch();
+  return m?.name === 'standard' && m.native
     && state.textColor === 'inherit'
+    && state.quotaMark === 'emoji'
     && state.context === 'text'
     && state.cache === 'dot'
-    && state.quota === 'dot';
+    && state.quota === 'dot'
+    && thresholdsAreDefault();
+}
+
+function thresholdsAreDefault() {
+  return THRESHOLD_KEYS.every(k => state.thresholds[k] === DEFAULT_THRESHOLDS[k]);
 }
 
 function buildHelperArgs() {
   if (isExactDefault()) return 'reset';
-  const preset = matchingPreset();
-  const modeName = preset || (state.layout.length === 1 ? 'pi' : 'standard');
+  const m = presetMatch();
+  const modeName = m?.name || (state.layout.length === 1 ? 'pi' : 'standard');
   const args = [
     'set',
     'mode', modeName,
     'textColor', state.textColor,
+    'quotaMark', state.quotaMark,
     'context', state.context,
     'cache', state.cache,
     'quota', state.quota,
   ];
-  if (!preset) {
+  for (const k of THRESHOLD_KEYS) args.push(k, state.thresholds[k]);
+  if (!m?.native) {
     args.push('layout', `"${layoutSpec(state.layout)}"`);
   }
   return args.join(' ');
 }
 
 function buildSettingsJson() {
-  const preset = matchingPreset();
+  const m = presetMatch();
   const obj = {
-    mode: preset || (state.layout.length === 1 ? 'pi' : 'standard'),
+    mode: m?.name || (state.layout.length === 1 ? 'pi' : 'standard'),
     context: state.context,
     cache: state.cache,
     quota: state.quota,
   };
   if (state.textColor !== 'inherit') obj.textColor = state.textColor;
-  if (!preset) obj.layout = state.layout;
+  if (state.quotaMark !== 'emoji') obj.quotaMark = state.quotaMark;
+  if (!thresholdsAreDefault()) {
+    obj.thresholds = Object.fromEntries(THRESHOLD_KEYS
+      .filter(k => state.thresholds[k] !== DEFAULT_THRESHOLDS[k]).map(k => [k, state.thresholds[k]]));
+  }
+  if (!m?.native) obj.layout = atomicLayout(state.layout);
   return JSON.stringify(obj, null, 2);
 }
 
@@ -1155,10 +1508,16 @@ function applyI18n() {
     const key = el.dataset.i18n;
     if (t[key]) el.textContent = t[key];
   });
+  // Tips lead with the action name so it is seen first.
+  document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+    const sep = lang === 'zh' ? '：' : ': ';
+    el.innerHTML = t[el.dataset.i18nTip].map(([what, how]) => `<div><b>${esc(what)}</b>${esc(sep + how)}</div>`).join('');
+  });
   updateCopyButtonLabel(false);
 }
 
 function syncUI() {
+  closeVariantMenu();
   const preset = matchingPreset();
   document.querySelectorAll('#preset-group [data-preset]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.preset === preset);
@@ -1171,6 +1530,13 @@ function syncUI() {
     group.querySelectorAll('button[data-val]').forEach(btn => {
       btn.classList.toggle('active', state[key] === btn.dataset.val);
     });
+  });
+
+  document.querySelectorAll('input[data-thresh]').forEach(input => {
+    if (document.activeElement !== input) {
+      input.value = String(state.thresholds[input.dataset.thresh]);
+      input.classList.remove('invalid');
+    }
   });
 
   renderDarkPreview();
@@ -1196,7 +1562,7 @@ document.querySelectorAll('#preset-group [data-preset]').forEach(btn => {
   btn.addEventListener('click', () => {
     const p = PRESETS[btn.dataset.preset];
     if (!p) return;
-    state.layout = structuredClone(p.layout);
+    state.layout = structuredClone(p.layouts[state.layout.length] || p.layouts[p.native]);
     state.context = p.alerts.context;
     state.cache = p.alerts.cache;
     state.quota = p.alerts.quota;
@@ -1208,18 +1574,21 @@ document.querySelectorAll('#rows-group [data-rows]').forEach(btn => {
   btn.addEventListener('click', () => {
     const target = Number(btn.dataset.rows);
     if (target === state.layout.length) return;
-    if (target === 1) {
+    const m = presetMatch();
+    if (m) {
+      state.layout = structuredClone(PRESETS[m.name].layouts[target]);
+    } else if (target === 1) {
       const [r1, r2] = state.layout;
       state.layout = [{
-        left: [...r2.left, ...r1.left.filter(id => id !== 'shortcuts')],
+        left: [...r2.left, ...r1.left.filter(it => it.g !== 'shortcuts')],
         right: [...r2.right, ...r1.right],
       }];
     } else {
       const [r] = state.layout;
-      const r1Left = r.left.filter(id => META_BLOCKS.has(id));
-      const r2Left = r.left.filter(id => !META_BLOCKS.has(id));
-      const r1Right = r.right.filter(id => META_BLOCKS.has(id));
-      const r2Right = r.right.filter(id => !META_BLOCKS.has(id));
+      const r1Left = r.left.filter(it => META_GROUPS.has(it.g));
+      const r2Left = r.left.filter(it => !META_GROUPS.has(it.g));
+      const r1Right = r.right.filter(it => META_GROUPS.has(it.g));
+      const r2Right = r.right.filter(it => !META_GROUPS.has(it.g));
       state.layout = [
         { left: r1Left, right: r1Right },
         { left: r2Left, right: r2Right },
@@ -1242,6 +1611,42 @@ document.querySelectorAll('.pill-group[data-select]').forEach(group => {
       state[key] = btn.dataset.val;
       syncUI();
     });
+  });
+});
+
+function parseThreshold(key, raw) {
+  const [min, max] = THRESHOLD_LIMITS[key];
+  const n = /^\d+$/.test(String(raw).trim()) ? Number(raw) : NaN;
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+}
+
+document.querySelectorAll('input[data-thresh]').forEach(input => {
+  const key = input.dataset.thresh;
+  const kind = key.replace(/(Amber|Red)$/, '');
+  const isAmber = key.endsWith('Amber');
+  // Live preview while typing; out-of-range values just get a red border.
+  input.addEventListener('input', () => {
+    const n = parseThreshold(key, input.value);
+    input.classList.toggle('invalid', n === null);
+    if (n === null) return;
+    state.thresholds[key] = n;
+    syncUI();
+  });
+  // On commit, keep the pair in order (yellow before red) by moving the other value along.
+  input.addEventListener('change', () => {
+    const n = parseThreshold(key, input.value);
+    if (n !== null) {
+      state.thresholds[key] = n;
+      const pair = `${kind}${isAmber ? 'Red' : 'Amber'}`;
+      // Cache/context grow toward red; quota (remaining %) shrinks toward red.
+      const redAbove = kind !== 'quota';
+      const amber = isAmber ? n : state.thresholds[pair];
+      const red = isAmber ? state.thresholds[pair] : n;
+      if (redAbove ? amber > red : amber < red) state.thresholds[pair] = n;
+    }
+    input.classList.remove('invalid');
+    input.blur();
+    syncUI();
   });
 });
 
@@ -1271,9 +1676,41 @@ document.getElementById('copy-btn').addEventListener('click', async () => {
   copyTimer = setTimeout(() => updateCopyButtonLabel(false), 1800);
 });
 
+// The slider's max is however many columns fit in the preview at the current
+// page width; while the slider sits at max it keeps following the page.
+function fitColumns() {
+  const term = document.getElementById('dark-preview');
+  const cs = getComputedStyle(term);
+  const inner = term.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = getComputedStyle(term.querySelector('.editor-rows') || term).font;
+  const ch = ctx.measureText('0'.repeat(100)).width / 100;
+  return Math.max(48, Math.floor(inner / ch) + 2);
+}
+
+function fitTerminalWidth(force = false) {
+  const slider = document.getElementById('width-slider');
+  const atMax = termWidth >= Number(slider.max);
+  const cols = fitColumns();
+  slider.max = String(cols);
+  if (!force && !atMax && termWidth <= cols) return;
+  termWidth = cols;
+  slider.value = String(cols);
+  document.getElementById('width-val').textContent = String(cols);
+  syncUI();
+}
+
+let fitFrame = 0;
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => fitTerminalWidth());
+});
+
 wirePoolDrop();
 applyI18n();
 syncUI();
+fitTerminalWidth(true);
+document.fonts?.ready.then(() => fitTerminalWidth());
 
 setInterval(() => {
   const nextIdx = (SCENARIO_ORDER.indexOf(scenarioKey) + 1) % SCENARIO_ORDER.length;

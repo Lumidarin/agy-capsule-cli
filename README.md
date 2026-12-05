@@ -28,9 +28,11 @@ node cli/install.mjs
 
 ## 自定义
 
+能调的：显示哪些组件、顺序和单/双行、每个组件的样式、上下文/缓存/额度的提醒方式和变黄变红阈值、额度标记（🕔📅 / 伍周 / 5h wk）、正文颜色。
+
 - **在线配置器**：最直观，见上。
 - **自然语言**：`/capsule-guide 极简模式`、`/capsule-guide 隐藏图标和周倒计时`。
-- **命令行**：`node ~/.gemini/config/agy-capsule/cli/settings.mjs show | mode | enable | disable | reset`。
+- **命令行**：`node ~/.gemini/config/agy-capsule/cli/settings.mjs show | mode | layout | set | reset`，例如 `set cacheAmber 30 cacheRed 60`。
 - **直接改** `~/.gemini/config/agy-capsule/cli/settings.json`。
 
 ## 说明

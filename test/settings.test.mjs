@@ -118,6 +118,59 @@ test('invalid settings edits and malformed JSON leave the file unchanged', t => 
   assert.equal(readFileSync(path, 'utf8'), '{broken');
 });
 
+test('alert thresholds are set in minutes / whole percents, validated, persisted sparsely and reset', t => {
+  const { dir, path } = setup(t);
+  const saved = settingsCommand(['set', 'cacheAmber', '30', 'cache-red', '60', 'context_amber', '60', 'contextRed', '85'], dir);
+  assert.deepEqual(saved.settings.thresholds, { ...DEFAULT_SETTINGS.thresholds, cacheAmber: 30, cacheRed: 60, contextAmber: 60, contextRed: 85 });
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).thresholds, { cacheAmber: 30, cacheRed: 60, contextAmber: 60, contextRed: 85 });
+
+  // Switching mode keeps thresholds; setting back to the default prunes that key.
+  settingsCommand(['mode', 'compact'], dir);
+  const partial = settingsCommand(['set', 'contextAmber', '75', 'contextRed', '90'], dir);
+  assert.deepEqual(partial.settings.thresholds, { ...DEFAULT_SETTINGS.thresholds, cacheAmber: 30, cacheRed: 60 });
+
+  const quota = settingsCommand(['set', 'quota-amber', '40', 'quotaRed', '0'], dir);
+  assert.equal(quota.settings.thresholds.quotaAmber, 40);
+  assert.equal(quota.settings.thresholds.quotaRed, 0);
+  settingsCommand(['set', 'quotaAmber', '25', 'quotaRed', '10'], dir);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).thresholds, { cacheAmber: 30, cacheRed: 60 });
+
+  for (const args of [
+    ['set', 'cacheAmber', '0'],
+    ['set', 'cacheRed', '2.5'],
+    ['set', 'contextRed', '101'],
+    ['set', 'contextAmber', 'abc'],
+    ['set', 'cacheAmber', '61'],
+    ['set', 'contextAmber', '95', 'contextRed', '80'],
+    ['set', 'quotaAmber', '5'],
+    ['set', 'quotaRed', '101'],
+  ]) {
+    const before = readFileSync(path);
+    assert.throws(() => settingsCommand(args, dir));
+    assert.deepEqual(readFileSync(path), before);
+  }
+
+  writeFileSync(path, JSON.stringify({ thresholds: { cacheAmber: -1, cacheRed: 10 } }));
+  const shown = settingsCommand(['show'], dir);
+  assert.deepEqual(shown.defaultsUsed, ['mode', 'context', 'cache', 'quota', 'thresholds.cacheAmber']);
+  assert.equal(shown.settings.thresholds.cacheRed, 10);
+
+  assert.deepEqual(settingsCommand(['reset'], dir).settings.thresholds, DEFAULT_SETTINGS.thresholds);
+  assert.equal('thresholds' in JSON.parse(readFileSync(path, 'utf8')), false);
+});
+
+test('quota marker switches between emoji, Chinese and letters, persists sparsely and resets', t => {
+  const { dir, path } = setup(t);
+  assert.equal(settingsCommand(['set', 'quotaMark', 'zh'], dir).settings.quotaMark, 'zh');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).quotaMark, 'zh');
+  assert.equal(settingsCommand(['set', 'quota-mark', 'en'], dir).settings.quotaMark, 'en');
+  const before = readFileSync(path);
+  assert.throws(() => settingsCommand(['set', 'quotaMark', 'klingon'], dir));
+  assert.deepEqual(readFileSync(path), before);
+  assert.equal(settingsCommand(['reset'], dir).settings.quotaMark, 'emoji');
+  assert.equal('quotaMark' in JSON.parse(readFileSync(path, 'utf8')), false);
+});
+
 test('pi preset and custom layout commands persist, validate and reset cleanly', t => {
   const { dir, path } = setup(t);
   const pi = settingsCommand(['set', 'mode', 'pi', 'cache', 'off', 'quota', 'off'], dir);

@@ -1,7 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_SETTINGS, MODES, SHOW_KEYS, TEXT_COLOR_MODES, normalizeSettings, parseLayoutSpec } from './statusline.mjs';
+import {
+  DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
+  normalizeSettings, parseLayoutSpec, validThreshold,
+} from './statusline.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ALERT_KEYS = ['context', 'cache', 'quota'];
@@ -42,6 +45,12 @@ const SHOW_ALIASES = Object.freeze({
   quota: ['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly'],
 });
 
+// cacheAmber / cache-amber / cache_amber -> cacheAmber
+const THRESHOLD_ALIASES = Object.freeze(Object.fromEntries(THRESHOLD_KEYS.flatMap(key => {
+  const [head, tail] = key.split(/(?=[A-Z])/);
+  return [key.toLowerCase(), `${head}-${tail}`.toLowerCase(), `${head}_${tail}`.toLowerCase()].map(alias => [alias, key]);
+})));
+
 const TEXT_COLOR_ALIASES = Object.freeze({
   inherit: 'inherit',
   default: 'inherit',
@@ -67,7 +76,11 @@ export const USAGE = [
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|plain),',
+  '                                    quotaMark (emoji|zh|en: 🕔📅 / 伍周 / 5h wk),',
   '                                    alerts (context|cache|quota), show.<item> (on|off),',
+  '                                    thresholds cacheAmber|cacheRed (minutes, 1-999),',
+  '                                    contextAmber|contextRed (used %, 1-100),',
+  '                                    quotaAmber|quotaRed (remaining %, 0-100),',
   '                                    or layout (<left|right[;left|right]>|default)',
   '  layout <spec|default>             Set custom block order & 1/2-row layout',
   '  reset                             Restore default mode, visibility and alerts',
@@ -97,6 +110,7 @@ function computeDefaultsUsed(raw, effective) {
   const used = [];
   if (raw.mode !== effective.mode && !(raw.mode === undefined && raw.compact === true)) used.push('mode');
   if (Object.hasOwn(raw, 'textColor') && !TEXT_COLOR_MODES.includes(raw.textColor)) used.push('textColor');
+  if (Object.hasOwn(raw, 'quotaMark') && !Object.hasOwn(QUOTA_MARKS, raw.quotaMark)) used.push('quotaMark');
   for (const key of ALERT_KEYS) {
     if (raw[key] !== effective[key]) used.push(key);
   }
@@ -110,21 +124,34 @@ function computeDefaultsUsed(raw, effective) {
     }
   }
   if (raw.layout !== undefined && raw.layout !== null && !effective.layout) used.push('layout');
+  if (raw.thresholds !== undefined) {
+    if (!raw.thresholds || typeof raw.thresholds !== 'object' || Array.isArray(raw.thresholds)) used.push('thresholds');
+    else {
+      for (const key of THRESHOLD_KEYS) {
+        if (Object.hasOwn(raw.thresholds, key) && !validThreshold(key, raw.thresholds[key])) used.push(`thresholds.${key}`);
+      }
+    }
+  }
   return used;
 }
 
-function persistSettings(raw, mode, textColor, alerts, show, layout) {
+function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark) {
   const next = { ...raw, mode, ...alerts };
   for (const legacy of ['compact', 'contextLabel', 'cacheLabel', 'quota5hLabel', 'quotaWeeklyLabel']) {
     delete next[legacy];
   }
   if (textColor !== DEFAULT_SETTINGS.textColor) next.textColor = textColor;
   else delete next.textColor;
+  if (quotaMark !== DEFAULT_SETTINGS.quotaMark) next.quotaMark = quotaMark;
+  else delete next.quotaMark;
   const overrides = computeOverrides(mode, show);
   if (Object.keys(overrides).length && !layout) next.show = overrides;
   else delete next.show;
   if (layout) next.layout = layout;
   else delete next.layout;
+  const changed = Object.fromEntries(THRESHOLD_KEYS.filter(k => thresholds[k] !== DEFAULT_THRESHOLDS[k]).map(k => [k, thresholds[k]]));
+  if (Object.keys(changed).length) next.thresholds = changed;
+  else delete next.thresholds;
   return next;
 }
 
@@ -147,9 +174,11 @@ export function settingsCommand(args = [], directory = here) {
 
   let mode = effective.mode;
   let textColor = effective.textColor;
+  let quotaMark = effective.quotaMark;
   const alerts = { context: effective.context, cache: effective.cache, quota: effective.quota };
   let show = { ...effective.show };
   let layout = effective.layout ? effective.layout.map(r => ({ left: [...r.left], right: [...r.right] })) : null;
+  let thresholds = { ...effective.thresholds };
 
   const parseLayoutArg = value => {
     const lower = String(value || '').toLowerCase();
@@ -162,11 +191,13 @@ export function settingsCommand(args = [], directory = here) {
   if (action === 'reset' && !rest.length) {
     mode = DEFAULT_SETTINGS.mode;
     textColor = DEFAULT_SETTINGS.textColor;
+    quotaMark = DEFAULT_SETTINGS.quotaMark;
     alerts.context = DEFAULT_SETTINGS.context;
     alerts.cache = DEFAULT_SETTINGS.cache;
     alerts.quota = DEFAULT_SETTINGS.quota;
     show = { ...MODES[mode] };
     layout = null;
+    thresholds = { ...DEFAULT_THRESHOLDS };
   } else if ((action === 'mode' || action === 'preset') && rest.length === 1) {
     const target = rest[0];
     if (!Object.hasOwn(MODES, target)) throw new Error(`mode: choose ${MODE_NAMES.join(', ')}`);
@@ -197,10 +228,20 @@ export function settingsCommand(args = [], directory = here) {
         const parsed = TEXT_COLOR_ALIASES[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`textColor: choose ${TEXT_COLOR_MODES.join(', ')}`);
         textColor = parsed;
+      } else if (['quotamark', 'quota-mark', 'quota_mark'].includes(lowerKey)) {
+        const parsed = { emoji: 'emoji', icon: 'emoji', zh: 'zh', cn: 'zh', en: 'en', letter: 'en' }[String(value || '').toLowerCase()];
+        if (!parsed) throw new Error(`quotaMark: choose ${Object.keys(QUOTA_MARKS).join(', ')}`);
+        quotaMark = parsed;
       } else if (ALERT_KEYS.includes(key)) {
         const allowed = key === 'context' ? ['text', 'off'] : ['text', 'dot', 'off'];
         if (!allowed.includes(value)) throw new Error(`${key}: choose ${allowed.join(', ')}`);
         alerts[key] = value;
+      } else if (THRESHOLD_ALIASES[lowerKey]) {
+        const target = THRESHOLD_ALIASES[lowerKey];
+        const parsed = /^\d+$/.test(String(value)) ? Number(value) : NaN;
+        const [min, max] = THRESHOLD_LIMITS[target];
+        if (!validThreshold(target, parsed)) throw new Error(`${target}: expected a whole number from ${min} to ${max}`);
+        thresholds[target] = parsed;
       } else if (key.startsWith('show.')) {
         const keys = resolveShowKeys(key.slice(5));
         if (!keys) throw new Error(`Unknown setting: ${key}`);
@@ -215,7 +256,17 @@ export function settingsCommand(args = [], directory = here) {
     throw new Error(USAGE);
   }
 
-  const next = persistSettings(raw, mode, textColor, alerts, show, layout);
+  for (const kind of ['cache', 'context']) {
+    const amber = thresholds[`${kind}Amber`];
+    const red = thresholds[`${kind}Red`];
+    if (amber > red) throw new Error(`${kind}Amber (${amber}) must not be greater than ${kind}Red (${red})`);
+  }
+  // Quota counts remaining %, so red sits at or below yellow.
+  if (thresholds.quotaRed > thresholds.quotaAmber) {
+    throw new Error(`quotaRed (${thresholds.quotaRed}) must not be greater than quotaAmber (${thresholds.quotaAmber})`);
+  }
+
+  const next = persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark);
   writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
   const saved = normalizeSettings(JSON.parse(readFileSync(path, 'utf8')));
   return {
