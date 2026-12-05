@@ -22,11 +22,13 @@ function htmlAnsi(text) {
     return close + (color ? `<span style="color:${color}">` : '');
   }) + (opened ? '</span>' : '');
 }
+// AGY prints its own model line under the statusline, e.g. "Gemini 4 Hydrogen (Medium)".
+const agyModelLine = m => `${m.display_name} (${m.effort[0].toUpperCase()}${m.effort.slice(1)})`;
 const settings = { mode: 'standard' };
 const body = ['light', 'dark'].map(theme => {
   const p = structuredClone(base);
   const opts = { now, color: true, lastResponseAtMs: now - 60000, settings, theme };
-  return `<section class="${theme}"><pre>${htmlAnsi(renderModelLine(p, true, theme))}\n${htmlAnsi(renderStatusline(p, opts))}</pre></section>`;
+  return `<section class="${theme}"><pre>${htmlAnsi(renderModelLine(p, true, theme))}\n${htmlAnsi(renderStatusline(p, opts))}\n<span style="color:${theme === 'dark' ? 'rgb(185,195,208)' : 'rgb(91,107,115)'}">${escape(agyModelLine(p.model))}</span></pre></section>`;
 }).join('\n');
 
 const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>agy-capsule-cli preview</title>

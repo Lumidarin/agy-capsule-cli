@@ -185,6 +185,8 @@
   .agy-input { padding: 5px 0; line-height: 1.5; white-space: pre; overflow: hidden; }
   .agy-prompt { color: var(--agy-title); font-weight: 600; }
   .agy-status { margin-top: 6px; }
+  /* AGY prints its own model line under the statusline; not editable here. */
+  .agy-model { color: var(--agy-muted); white-space: pre; overflow: hidden; }
 
   /* Light editor: visually identical to a light terminal at rest; reveals drop zones only while dragging */
   .editor-rows {
@@ -1040,6 +1042,9 @@ function fitRowItems(row, d, width) {
   return { left: groupItems(fitted.left, owners, d.theme), right: groupItems(fitted.right, owners, d.theme) };
 }
 
+// AGY's own footer line, e.g. "Gemini 4 Hydrogen (Medium)".
+const agyModelLine = m => m.effort ? `${m.display_name} (${m.effort[0].toUpperCase()}${m.effort.slice(1)})` : m.display_name;
+
 function renderPreview() {
   const sc = SCENARIOS[scenarioKey];
   const d = scenarioData(sc, termTheme);
@@ -1083,6 +1088,7 @@ function renderPreview() {
     <div class="agy-input"><span class="agy-prompt">&gt;</span> Accept-edits mode: file edits auto-approved (shift+tab to cycle)</div>
     <div class="agy-rule"></div>
     <div class="agy-status"><div class="editor-rows">${rowsHtml}</div></div>
+    <div class="agy-model">${esc(agyModelLine(sc.payload.model))}</div>
   </div>`;
   syncStageWidth();
   wireEditorDrag(el);
