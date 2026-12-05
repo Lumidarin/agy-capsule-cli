@@ -653,6 +653,13 @@
       </div>
     </div>
     <div class="style-item">
+      <span data-i18n="countdownLabel">倒计时格式</span>
+      <div class="pill-group" data-select="countdownStyle">
+        <button class="pill-btn" data-val="tight">4h13m</button>
+        <button class="pill-btn" data-val="spaced">4h 13m</button>
+      </div>
+    </div>
+    <div class="style-item">
       <span data-i18n="textColorLabel">正文颜色</span>
       <div class="pill-group" data-select="textColor">
         <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
@@ -855,7 +862,7 @@ const I18N = {
     poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
     ctxAlert: '上下文占用提醒', cacheAlert: '缓存过期提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
     optDot: '圆点变色', optText: '文字变色', optOff: '关闭',
-    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', quotaMarkLabel: '额度标记',
+    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', quotaMarkLabel: '额度标记', countdownLabel: '倒计时格式',
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent (/capsule-guide)', tabCli: '终端命令 (settings.mjs)',
     copyTip: '复制', copiedTip: '已复制',
@@ -883,7 +890,7 @@ const I18N = {
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
     ctxAlert: 'Ctx Usage Alert', cacheAlert: 'Cache Expiry Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
     optDot: 'Dot ●', optText: 'Text', optOff: 'Off',
-    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', quotaMarkLabel: 'Quota Marker',
+    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', quotaMarkLabel: 'Quota Marker', countdownLabel: 'Countdown',
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent (/capsule-guide)', tabCli: 'Terminal CLI (settings.mjs)',
     copyTip: 'Copy', copiedTip: 'Copied',
@@ -904,6 +911,7 @@ let dragData = null;
 const state = {
   textColor: 'inherit',
   quotaMark: 'emoji',
+  countdownStyle: 'tight',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
@@ -942,8 +950,9 @@ function resetText(bucket) {
   const minutes = Math.ceil(seconds / 60);
   if (minutes < 60) return `(${minutes}m)`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `(${hours}h ${minutes % 60}m)`;
-  return `(${Math.floor(hours / 24)}d ${hours % 24}h)`;
+  const gap = state.countdownStyle === 'tight' ? '' : ' ';
+  if (hours < 24) return `(${hours}h${gap}${minutes % 60}m)`;
+  return `(${Math.floor(hours / 24)}d${gap}${hours % 24}h)`;
 }
 function shortModel(name) {
   const stripped = name.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
@@ -1026,7 +1035,7 @@ function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShort
       return { id, plain: d.modelFull, html: esc(d.modelFull) };
     case 'effort': {
       const attach = prevId === 'model';
-      const txt = attach ? `·${d.effort}` : d.effort;
+      const txt = attach ? `・${d.effort}` : d.effort;
       return { id, plain: txt, html: esc(txt), attach };
     }
     case 'tokensIn':
@@ -1480,6 +1489,7 @@ function isExactDefault() {
   return m?.name === 'standard' && m.native
     && state.textColor === 'inherit'
     && state.quotaMark === 'emoji'
+    && state.countdownStyle === 'tight'
     && state.context === 'text'
     && state.cache === 'dot'
     && state.quota === 'dot'
@@ -1499,6 +1509,7 @@ function buildHelperArgs() {
     'mode', modeName,
     'textColor', state.textColor,
     'quotaMark', state.quotaMark,
+    'countdownStyle', state.countdownStyle,
     'context', state.context,
     'cache', state.cache,
     'quota', state.quota,
@@ -1520,6 +1531,7 @@ function buildSettingsJson() {
   };
   if (state.textColor !== 'inherit') obj.textColor = state.textColor;
   if (state.quotaMark !== 'emoji') obj.quotaMark = state.quotaMark;
+  if (state.countdownStyle !== 'tight') obj.countdownStyle = state.countdownStyle;
   if (!thresholdsAreDefault()) {
     obj.thresholds = Object.fromEntries(THRESHOLD_KEYS
       .filter(k => state.thresholds[k] !== DEFAULT_THRESHOLDS[k]).map(k => [k, state.thresholds[k]]));
@@ -1587,6 +1599,7 @@ function applySettingsObject(raw) {
   const next = {
     textColor: ['inherit', 'fixed', 'muted'].includes(src.textColor) ? src.textColor : 'inherit',
     quotaMark: Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji',
+    countdownStyle: src.countdownStyle === 'spaced' ? 'spaced' : 'tight',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',
     cache: ['text', 'dot', 'off'].includes(src.cache) ? src.cache : 'dot',
     quota: ['text', 'dot', 'off'].includes(src.quota) ? src.quota : 'dot',

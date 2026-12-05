@@ -73,23 +73,23 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Independent 5h & weekly icons
   const noIcons = renderStatusline(p, { now, settings: { show: { quota5hIcon: false, quotaWeeklyIcon: false } } });
-  assert.ok(noIcons.endsWith('● Gemini 97%(3h 0m) 19%(4d 0h)'));
+  assert.ok(noIcons.endsWith('● Gemini 97%(3h0m) 19%(4d0h)'));
   assert.doesNotMatch(noIcons, /🕔|📅/);
 
   // Independent 5h & weekly reset countdowns + legacy show.reset compatibility
   const noReset5h = renderStatusline(p, { now, settings: { show: { reset5h: false } } });
-  assert.ok(noReset5h.endsWith('● Gemini 🕔 97% 📅 19%(4d 0h)'));
+  assert.ok(noReset5h.endsWith('● Gemini 🕔 97% 📅 19%(4d0h)'));
   const noResetWeekly = renderStatusline(p, { now, settings: { show: { resetWeekly: false } } });
-  assert.ok(noResetWeekly.endsWith('● Gemini 🕔 97%(3h 0m) 📅 19%'));
+  assert.ok(noResetWeekly.endsWith('● Gemini 🕔 97%(3h0m) 📅 19%'));
   const legacyNoReset = renderStatusline(p, { now, settings: { show: { reset: false } } });
   assert.ok(legacyNoReset.endsWith('● Gemini 🕔 97% 📅 19%'));
 
   // Independent 5h & weekly quota items + dot tone ignores completely hidden weekly bucket
   const only5h = renderStatusline(p, { now, settings: { show: { quotaWeeklyIcon: false, quotaWeekly: false, resetWeekly: false } } });
-  assert.ok(only5h.endsWith('● Gemini 🕔 97%(3h 0m)'));
+  assert.ok(only5h.endsWith('● Gemini 🕔 97%(3h0m)'));
   assert.doesNotMatch(only5h, /📅|19%/);
   const onlyWeekly = renderStatusline(p, { now, settings: { show: { quota5hIcon: false, quota5h: false, reset5h: false } } });
-  assert.ok(onlyWeekly.endsWith('● Gemini 📅 19%(4d 0h)'));
+  assert.ok(onlyWeekly.endsWith('● Gemini 📅 19%(4d0h)'));
   assert.doesNotMatch(onlyWeekly, /🕔|97%/);
 
   const hiddenRedWeekly = structuredClone(p);
@@ -101,7 +101,7 @@ test('all 12 flat visibility switches operate independently without parent gates
 
   // Hide quotaGroup only
   const noGroup = renderStatusline(p, { now, settings: { show: { quotaGroup: false } } });
-  assert.ok(noGroup.endsWith('● 🕔 97%(3h 0m) 📅 19%(4d 0h)'));
+  assert.ok(noGroup.endsWith('● 🕔 97%(3h0m) 📅 19%(4d0h)'));
 
   // Hide all right-side quota items (or legacy show.quota: false): no trailing padding, fits narrow widths
   const noQuota = renderStatusline(p, { now, settings: { show: { quota: false } } });
@@ -147,14 +147,14 @@ test('textColor controls row-2 body color (inherit, fixed, muted, plain) while k
 test('real 1.5.10 cached response: context, cache hit and only the current Gemini pool', () => {
   const text = plain({ ...samples.cachedResponse, terminal_width: 120 });
   assert.match(text, /Ctx 1\.5%\(1\.0M\) Cache 79\.6% ●/);
-  assert.match(text, /● Gemini 🕔 97%\(3h 0m\) 📅 19%\(4d 0h\)/);
+  assert.match(text, /● Gemini 🕔 97%\(3h0m\) 📅 19%\(4d0h\)/);
   assert.doesNotMatch(text, /Argon|Claude|Left:|Last out|Cache read|3P|TTFT|tok\/s|Think|Expired/);
   // 2,171 + 8,456 is not the CLI's 15,205-token context occupancy.
   assert.notEqual(samples.cachedResponse.context_window.used_percentage,
     (2171 + 8456) / 1048576 * 100);
   assert.equal(text.split('\n').length, 1);
   assert.equal(displayWidth(text), 118);
-  assert.ok(text.endsWith('📅 19%(4d 0h)'));
+  assert.ok(text.endsWith('📅 19%(4d0h)'));
 });
 
 test('before first response and missing fields never invent latest usage or limits', () => {
@@ -284,6 +284,10 @@ test('quota marker setting replaces the 5h/weekly emoji in both renderers', () =
     assert.ok(pi.includes(`${a} 97%`) && pi.includes(`${b} 19%`), pi);
   }
   assert.equal(normalizeSettings({ quotaMark: 'nope' }).quotaMark, 'emoji');
+  const spaced = renderStatusline(p, { now, settings: { countdownStyle: 'spaced' } });
+  assert.ok(spaced.endsWith('🕔 97%(3h 0m) 📅 19%(4d 0h)'), spaced);
+  assert.ok(renderStatusline(p, { now }).endsWith('🕔 97%(3h0m) 📅 19%(4d0h)'));
+  assert.equal(normalizeSettings({ countdownStyle: 'nope' }).countdownStyle, 'tight');
 });
 
 test('one quota dot: weekly red overrides, otherwise follows 5h; numbers stay neutral', () => {
@@ -338,7 +342,7 @@ test('settings reload on each read; missing or invalid fields fall back independ
     show: { cache: true, reset: 'nope' },
   }));
   assert.deepEqual(readSettings(path), {
-    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', context: 'text', cache: 'off', quota: 'dot',
+    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', countdownStyle: 'tight', context: 'text', cache: 'off', quota: 'dot',
     thresholds: DEFAULT_SETTINGS.thresholds,
     show: { ...MODES.compact, cache: true },
   });
@@ -367,8 +371,8 @@ test('install creates display defaults, updates and uninstall keep user choices'
 
 test('model row keeps name, effort and shortcut hint, without credits', () => {
   const row = renderModelLine(samples.cachedResponse);
-  assert.match(row, /^\? for shortcuts +Gemini 4 Hydrogen·medium$/);
-  assert.equal(row.length, 78);
+  assert.match(row, /^\? for shortcuts +Gemini 4 Hydrogen・medium$/);
+  assert.equal(displayWidth(row), 78);
   assert.doesNotMatch(row, /Credits|Out of credits/i);
 });
 
@@ -537,7 +541,7 @@ test('pi preset renders single-row merged layout with full model name, token sta
   const lines = out.trimEnd().split('\n');
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('↑27k ↓8.5k R483k CH99.3% 2.4%/1.0M'));
-  assert.ok(lines[0].endsWith('🕔 100%(5h 1m) 📅 100%(7d 0h) Gemini 4 Neon·medium'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Neon・medium'));
   assert.doesNotMatch(lines[0], /shortcuts|●/);
   assert.equal(displayWidth(lines[0]), 118);
   assert.equal(formatCompactTokens(8500), '8.5k');
@@ -571,7 +575,7 @@ test('pi preset hides zero/empty token and cache blocks on a new conversation, k
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('0.0%/1.0M '));
   assert.doesNotMatch(lines[0], /↑|↓|R--|CH--|●/);
-  assert.ok(lines[0].endsWith('🕔 100%(5h 1m) 📅 100%(7d 0h) Gemini 4 Hydrogen·high'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Hydrogen・high'));
 
   // Empty current_usage (0 input + 0 cached) after a turn shows R0 while omitting CH--.
   const emptyUsage = renderOutput({
@@ -615,7 +619,7 @@ test('custom layout supports arbitrary block ordering, 1/2 rows and graceful nar
   const rows = renderLayoutRows(p, { now, settings: { layout, cache: 'off', quota: 'off' } });
   assert.equal(rows.length, 1);
   assert.ok(rows[0].startsWith('1.5%/1.0M ↑15k'));
-  assert.ok(rows[0].endsWith('Gemini 4 Hydrogen·medium 97%'));
+  assert.ok(rows[0].endsWith('Gemini 4 Hydrogen・medium 97%'));
   assert.equal(displayWidth(rows[0]), 98);
 
   const narrow = renderLayoutRows({ ...p, terminal_width: 24 }, { now, settings: { layout, cache: 'off', quota: 'off' } });

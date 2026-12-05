@@ -100,6 +100,8 @@ export const LAYOUT_PRESETS = Object.freeze({
 export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'plain']);
 // Markers in front of the 5h and weekly quota: [5h, weekly].
 export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
+// Countdown look: tight "(4h13m)" or spaced "(4h 13m)".
+export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced']);
 
 // Cache thresholds are minutes since the last response; context thresholds are used %;
 // quota thresholds are remaining % (yellow at <= quotaAmber, red at <= quotaRed).
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mode: 'standard',
   textColor: 'inherit',
   quotaMark: 'emoji',
+  countdownStyle: 'tight',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
@@ -264,6 +267,7 @@ export function normalizeSettings(value) {
     mode,
     textColor: TEXT_COLOR_MODES.includes(value?.textColor) ? value.textColor : DEFAULT_SETTINGS.textColor,
     quotaMark: Object.hasOwn(QUOTA_MARKS, value?.quotaMark ?? '') ? value.quotaMark : DEFAULT_SETTINGS.quotaMark,
+    countdownStyle: COUNTDOWN_STYLES.includes(value?.countdownStyle) ? value.countdownStyle : DEFAULT_SETTINGS.countdownStyle,
     context: DEFAULT_SETTINGS.context,
     cache: DEFAULT_SETTINGS.cache,
     quota: DEFAULT_SETTINGS.quota,
@@ -598,6 +602,11 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
     return { text: '--', num: null };
   };
 
+  const countdown = bucket => {
+    const text = resetText(bucket, now).trim();
+    return prefs.countdownStyle === 'tight' ? text.replace(' ', '') : text;
+  };
+
   const renderBlock = (id, prevId, opts) => {
     switch (id) {
       case 'shortcuts': {
@@ -612,7 +621,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       case 'effort': {
         if (!effortText) return null;
         const attach = prevId === 'model';
-        const text = attach ? `·${effortText}` : effortText;
+        const text = attach ? `・${effortText}` : effortText;
         return { id, plain: text, colored: text, attach };
       }
       case 'tokensIn': {
@@ -683,7 +692,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'reset5h': {
         if (!opts.withCountdown || !b5h) return null;
-        const text = resetText(b5h, now).trim();
+        const text = countdown(b5h);
         return text ? { id, plain: text, colored: text, attach: prevId === 'quota5h' } : null;
       }
       case 'quotaWeeklyIcon': {
@@ -700,7 +709,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'resetWeekly': {
         if (!opts.withCountdown || !bWeekly) return null;
-        const text = resetText(bWeekly, now).trim();
+        const text = countdown(bWeekly);
         return text ? { id, plain: text, colored: text, attach: prevId === 'quotaWeekly' } : null;
       }
       default:
