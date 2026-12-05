@@ -355,7 +355,7 @@ test('settings reload on each read; missing or invalid fields fall back independ
     show: { cache: true, reset: 'nope' },
   }));
   assert.deepEqual(readSettings(path), {
-    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', countdownStyle: 'tight', theme: 'auto', context: 'text', cache: 'off', quota: 'dot',
+    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', countdownStyle: 'tight', theme: 'auto', ttftLabel: 'on', context: 'text', cache: 'off', quota: 'dot',
     thresholds: DEFAULT_SETTINGS.thresholds,
     show: { ...MODES.compact, cache: true },
   });
@@ -758,11 +758,16 @@ test('speed blocks: TTFT, total time and tok/s come from the newest finished req
   const layout = [{ left: ['ttft', 'tps', 'context'], right: ['model', 'effort'] }];
   assert.match(renderLayoutRows(p, { lastRequest: timing, layout })[0], /^TTFT 0\.8s 50 tok\/s 2\.0% /);
   assert.match(renderLayoutRows(p, { lastRequest: { ttft: 12.4, tps: 7.25 }, layout })[0], /^TTFT 12s 7\.3 tok\/s /);
-  // TTFT block styles: TTFT only, total only, or both glued as "TTFT 0.8s/10s".
+  // TTFT block styles: TTFT only, total only, or both glued as "TTFT 0.8s-10s".
   const one = ids => renderLayoutRows(p, { lastRequest: timing, layout: [{ left: ids, right: [] }] })[0];
-  assert.equal(one(['ttft', 'duration', 'tps']), 'TTFT 0.8s/10s 50 tok/s');
+  assert.equal(one(['ttft', 'duration', 'tps']), 'TTFT 0.8s-10s 50 tok/s');
   assert.equal(one(['duration']), 'Total 10s');
   assert.equal(one(['ttft']), 'TTFT 0.8s');
+  // ttftLabel off drops the words but keeps the numbers.
+  const bare = ids => renderLayoutRows(p, { lastRequest: timing, settings: { ttftLabel: 'off' }, layout: [{ left: ids, right: [] }] })[0];
+  assert.equal(bare(['ttft', 'duration', 'tps']), '0.8s-10s 50 tok/s');
+  assert.equal(bare(['duration']), '10s');
+  assert.equal(bare(['ttft']), '0.8s');
   // No finished request yet: the blocks stay out instead of showing placeholders.
   assert.match(renderLayoutRows(p, { lastRequest: null, layout })[0], /^2\.0% /);
   // Narrow terminals drop the speed blocks before the model name or quota.

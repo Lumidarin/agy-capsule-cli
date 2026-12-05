@@ -75,7 +75,11 @@ The marker in front of the 5h and weekly quota: `emoji` (default) `🕔` / `📅
 
 The quota reset countdown: `tight` (default) `97%(4h13m)`; `spaced` `97%(4h 13m)`; `zhTight` `97%(4时13分)`; `zhSpaced` `97%(4时 13分)`. Days show as `2天4时`. Example: `node "<helper>" set countdownStyle spaced`.
 
-### 3d. Light/dark palette (`theme`)
+### 3d. TTFT prefix (`ttftLabel`)
+
+`on` (default) shows `TTFT 1.2s` / `Total 10s` / `TTFT 1.2s-10s`; `off` drops the words: `1.2s` / `10s` / `1.2s-10s`. Example: `node "<helper>" set ttftLabel off`.
+
+### 3e. Light/dark palette (`theme`)
 
 `auto` (default) follows AGY's `colorScheme`, then the OS (Windows, macOS), then `COLORFGBG`, then dark. Use `light` or `dark` when colors look washed out or too faint on the user's terminal background, e.g. `node "<helper>" set theme dark`.
 

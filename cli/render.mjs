@@ -103,6 +103,8 @@ export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', 
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
 // Terminal palette: follow AGY / the OS ('auto'), or force one.
 export const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
+// Whether the TTFT block keeps its "TTFT" / "Total" words: "TTFT 1.2s" or "1.2s".
+export const TTFT_LABELS = Object.freeze(['on', 'off']);
 export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
 const ZH_UNITS = { d: '天', h: '时', m: '分' };
 
@@ -128,6 +130,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   quotaMark: 'emoji',
   countdownStyle: 'tight',
   theme: 'auto',
+  ttftLabel: 'on',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
@@ -257,6 +260,7 @@ export function normalizeSettings(value) {
     quotaMark: Object.hasOwn(QUOTA_MARKS, value?.quotaMark ?? '') ? value.quotaMark : DEFAULT_SETTINGS.quotaMark,
     countdownStyle: COUNTDOWN_STYLES.includes(value?.countdownStyle) ? value.countdownStyle : DEFAULT_SETTINGS.countdownStyle,
     theme: THEME_SETTINGS.includes(value?.theme) ? value.theme : DEFAULT_SETTINGS.theme,
+    ttftLabel: TTFT_LABELS.includes(value?.ttftLabel) ? value.ttftLabel : DEFAULT_SETTINGS.ttftLabel,
     context: DEFAULT_SETTINGS.context,
     cache: DEFAULT_SETTINGS.cache,
     quota: DEFAULT_SETTINGS.quota,
@@ -519,6 +523,7 @@ function renderAtom(f, id, prevId, opts) {
     return { text: amount !== null ? `${formatTokens(amount)} units` : '--', tone: null };
   };
   const countdown = bucket => formatCountdown(resetText(bucket, f.now).trim(), prefs.countdownStyle);
+  const timingText = (word, seconds) => prefs.ttftLabel === 'off' ? formatSeconds(seconds) : `${word} ${formatSeconds(seconds)}`;
   switch (id) {
     case 'shortcuts':
       if (!opts.withShortcuts) return null;
@@ -540,13 +545,13 @@ function renderAtom(f, id, prevId, opts) {
       return piece(id, `R${formatCompactTokens(f.cacheReadVal)}`);
     case 'ttft':
       if (!opts.withSpeed || f.ttft === null) return null;
-      return piece(id, `TTFT ${formatSeconds(f.ttft)}`);
+      return piece(id, timingText('TTFT', f.ttft));
     case 'duration':
       if (!opts.withSpeed || f.duration === null) return null;
-      // Right after TTFT it reads "TTFT 1.2s/10.4s".
+      // Right after TTFT it reads "TTFT 1.2s-10s".
       return prevId === 'ttft'
-        ? piece(id, `/${formatSeconds(f.duration)}`, null, true)
-        : piece(id, `Total ${formatSeconds(f.duration)}`);
+        ? piece(id, `-${formatSeconds(f.duration)}`, null, true)
+        : piece(id, timingText('Total', f.duration));
     case 'tps':
       if (!opts.withSpeed || f.tps === null) return null;
       return piece(id, `${f.tps < 10 ? f.tps.toFixed(1) : Math.round(f.tps)} tok/s`);

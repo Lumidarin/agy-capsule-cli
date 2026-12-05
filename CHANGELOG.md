@@ -5,7 +5,7 @@
 ## [Unreleased]
 
 ### 新增
-- 首字延迟组件：上一次请求等第一个字的时间 `TTFT 1.2s`、整次请求总耗时 `Total 10.4s`，或两个一起 `TTFT 1.2s/10.4s`（积木 `ttft`、`duration`）。
+- 首字延迟组件：上一次请求等第一个字的时间 `TTFT 1.2s`、整次请求总耗时 `Total 10s`，或两个一起 `TTFT 1.2s-10s`（积木 `ttft`、`duration`）。`ttftLabel off` 可去掉前缀文字，显示成 `1.2s`、`10s`、`1.2s-10s`。
 - 生成速度组件：上一次请求的输出速度 `48 tok/s`（积木 `tps`）。
 - `theme` 设置：`auto`（默认，跟随 AGY / 系统）、`light`、`dark`。命令行：`set theme dark`。
 - macOS 能自动识别深色 / 浅色模式。
