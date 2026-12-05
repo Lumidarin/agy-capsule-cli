@@ -345,6 +345,9 @@
   }
   .help {
     position: relative;
+    /* Its own layer: the 0.72 opacity fade would otherwise let later content
+       (the output box) paint over the tooltip while it fades in. */
+    z-index: 30;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -384,6 +387,8 @@
     pointer-events: none;
   }
   .help-tip b { font-weight: 600; color: #fff; }
+  /* Opens leftwards, for a ? at the right edge of the card. */
+  .help-tip.tip-end { left: auto; right: -8px; }
   .help:hover .help-tip, .help:focus-visible .help-tip { opacity: 1; visibility: visible; transform: none; }
   .pool-drop {
     display: flex;
@@ -679,6 +684,7 @@
         <div class="pill-group">
           <button class="pill-btn" id="import-btn" type="button" data-i18n="importBtn">导入 settings.json</button>
           <button class="pill-btn" id="reset-btn" type="button" data-i18n="resetBtn">恢复默认</button>
+          <span class="help" tabindex="0" aria-describedby="settings-help">?<span class="help-tip tip-end" id="settings-help" role="tooltip" data-i18n-tip="settingsTip"></span></span>
         </div>
       </div>
       <div class="import-panel" id="import-panel" hidden>
@@ -862,6 +868,10 @@ const I18N = {
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
+    settingsTip: [
+      ['导入 settings.json', '把你现在的 settings.json（或 settings.mjs show 的输出）贴进来，页面会还原成对应的布局和设置，方便接着改。'],
+      ['恢复默认', '把页面上的布局和设置都恢复成默认。只改这个页面，不动你电脑上的设置。'],
+    ],
     agentInstallNote: '（如果你没有安装 agy-capsule-cli，请先问我要不要按 https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md 安装。）',
     outputTip: [
       ['发给 Agent', '复制后发到 agy 对话里，Agent 会帮你改好设置。还没装本插件的话，Agent 会先问你要不要安装。'],
@@ -895,6 +905,10 @@ const I18N = {
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
+    settingsTip: [
+      ['Import settings.json', 'Paste your current settings.json (or the output of settings.mjs show) and the page restores that layout and those settings, so you can keep editing.'],
+      ['Reset', 'Puts the layout and settings on this page back to defaults. Only this page changes, not the settings on your computer.'],
+    ],
     agentInstallNote: "(If agy-capsule-cli is not installed, first ask me whether to install it following https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md.)",
     outputTip: [
       ['Send to Agent', 'Paste into agy chat and the agent applies it. If the plugin is not installed yet, the agent asks whether to install it first.'],
