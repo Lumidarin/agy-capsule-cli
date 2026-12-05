@@ -43,7 +43,7 @@
     display: flex;
     flex-direction: column;
   }
-  /* Header, preview card and unified config card center together in the viewport.
+  /* Header, preview card and config controls center together in the viewport.
      Auto margins (instead of justify-content: center) fall back to top alignment
      when the viewport is too short, so nothing gets clipped. */
   .stage {
@@ -139,7 +139,7 @@
     max-width: 100%;
     margin: 0 auto 14px;
     border-radius: var(--radius);
-    padding: 24px 18px 16px;
+    padding: 0 18px 16px;
     border: 1px solid var(--border);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
     overflow-x: auto;
@@ -148,6 +148,8 @@
     background: #1e1f22;
     color: #e7e9ec;
     border-color: #3a3d42;
+    --terminal-bg: #1e1f22;
+    --terminal-border: #3a3d42;
     --agy-title: #7cb3ea;
     --agy-muted: #9aa3ad;
     --agy-rule: #5c626a;
@@ -156,6 +158,8 @@
     background: #f7f6f2;
     color: #1f2328;
     border-color: #d9d4ca;
+    --terminal-bg: #f7f6f2;
+    --terminal-border: #d9d4ca;
     --agy-title: #2f6fae;
     --agy-muted: #6b7280;
     --agy-rule: #8b8f94;
@@ -166,6 +170,38 @@
     white-space: pre;
   }
   .terminal span { transition: color .65s ease; }
+
+  .terminal-titlebar {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) 76px;
+    align-items: center;
+    height: 30px;
+    margin: 0 -18px 24px;
+    padding: 0 14px;
+    background: rgba(0, 0, 0, 0.035);
+    border-bottom: 1px solid var(--terminal-border);
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+    user-select: none;
+  }
+  .terminal-lights { display: flex; flex: none; gap: 8px; }
+  .terminal-light {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+  }
+  .terminal-light.close { background: #ff5f57; }
+  .terminal-light.minimize { background: #febc2e; }
+  .terminal-light.zoom { background: #28c840; }
+  .terminal-window-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    color: var(--agy-muted);
+    font: 600 12.5px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
 
   /* agy chrome above the configurable statusline */
   .agy-screen { font: 14.5px/1.75 var(--mono); }
@@ -182,8 +218,16 @@
   .agy-title { color: var(--agy-title); }
   .agy-line { color: var(--agy-muted); }
   .agy-rule { height: 1.5px; background: var(--agy-rule); }
+  .agy-conversation { overflow-wrap: anywhere; }
+  .agy-chat-user { display: flex; gap: 1ch; padding-top: 8px; color: var(--agy-title); }
+  .agy-chat-answer { padding-left: 2ch; margin: 14px 0 18px; }
+  .agy-chat-answer p { margin: 0 0 12px; }
+  .agy-chat-answer ul { margin: 0 0 12px; padding-left: 2ch; }
+  .agy-chat-answer p:last-child { margin-bottom: 0; }
+  .agy-chat-answer li { margin: 2px 0; }
   .agy-input { padding: 5px 0; line-height: 1.5; white-space: pre; overflow: hidden; }
   .agy-prompt { color: var(--agy-title); font-weight: 600; }
+  .agy-cursor { display: inline-block; width: 0.55em; height: 1.1em; vertical-align: -0.15em; background: currentColor; opacity: 0.65; }
   .agy-status { margin-top: 6px; }
 
   /* Light editor: visually identical to a light terminal at rest; reveals drop zones only while dragging */
@@ -330,7 +374,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 0;
+    padding: 0 0 10px 10px;
   }
   .pool-head {
     flex: none;
@@ -393,7 +437,7 @@
   .pool-drop {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px 4px;
+    gap: 6px 8px;
     flex: 1;
     min-width: 0;
     min-height: 34px;
@@ -409,22 +453,52 @@
     border-color: var(--accent);
   }
   .pool-chip {
+    position: relative;
     display: inline-flex;
     align-items: baseline;
     gap: 6px;
+    max-width: 100%;
     padding: 4px 8px;
+    border: 1px solid var(--border);
     border-radius: 7px;
+    background: var(--surface);
     cursor: grab;
     user-select: none;
-    transition: background .14s, transform .12s;
+    transition: background .14s, border-color .14s, transform .12s;
   }
-  .pool-chip:hover { background: var(--hover-wash); }
+  .pool-chip:hover { background: var(--hover-wash); border-color: var(--accent-border); }
   .pool-chip:active { cursor: grabbing; transform: scale(0.98); }
+  .pool-chip.pool-insert-before::before, .pool-drop.pool-insert-end .pool-chip:last-child::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+    pointer-events: none;
+  }
+  .pool-chip.pool-insert-before::before { left: -5px; }
+  .pool-drop.pool-insert-end .pool-chip:last-child::after { right: -5px; }
+  .pool-chip.just-returned { animation: pool-returned 1.4s ease-out; }
+  @keyframes pool-returned {
+    from { background: var(--accent-soft); border-color: var(--accent-border); }
+    to { background: var(--surface); border-color: var(--border); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pool-chip.just-returned { animation: none; border-color: var(--accent-border); }
+  }
+  .chip-grip { flex: none; align-self: center; width: 10px; height: 14px; color: var(--muted); opacity: 0.65; pointer-events: none; }
   .pool-chip .chip-sample {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font: 13px/1.3 var(--mono);
     color: var(--text);
   }
   .pool-chip .chip-desc {
+    flex: none;
     font-size: 11.5px;
     color: var(--muted);
   }
@@ -502,11 +576,7 @@
   .config-card {
     width: var(--panel-w, auto);
     max-width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 18px 16px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+    padding: 14px 0 0;
     display: flex;
     flex-direction: column;
   }
@@ -515,12 +585,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
+    padding: 10px 0 10px 10px;
   }
   .output-section {
     padding-top: 12px;
-    border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;
   }
@@ -534,6 +602,7 @@
   }
   .code-wrap {
     position: relative;
+    padding: 9px 44px 9px 13px;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 9px;
@@ -546,17 +615,36 @@
     min-width: 0;
     background: transparent;
     color: var(--text);
-    padding: 9px 44px 9px 13px;
-    font: 12.5px/1.4 var(--mono);
-    white-space: nowrap;
+    padding: 0;
+    font: 12.5px/20px var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 40px;
     overflow: hidden;
-    text-overflow: ellipsis;
     margin: 0;
   }
+  .output-section.output-expanded .output-box { max-height: none; }
+  .output-expand {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-end;
+    gap: 4px;
+    padding: 5px 2px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .output-expand:hover { color: var(--text); }
+  .output-expand svg { width: 12px; height: 12px; }
+  .output-expand[aria-expanded="true"] svg { transform: rotate(180deg); }
   .copy-icon-btn {
     position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
+    top: 6px;
     right: 6px;
     width: 28px;
     height: 28px;
@@ -582,7 +670,7 @@
   }
   .import-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .import-panel[hidden] { display: none; }
-  .output-section.importing .code-wrap, .output-section.importing .output-hint { display: none; }
+  .output-section.importing .code-wrap, .output-section.importing .output-hint, .output-section.importing .output-expand { display: none; }
   .import-panel textarea {
     width: 100%;
     flex: 1;
@@ -605,7 +693,7 @@
 <div class="wrap">
   <div class="stage">
   <header>
-    <h1>agy-capsule-cli</h1>
+    <h1>agy-capsule-cli Configurator</h1>
     <div class="header-right">
       <div class="pill-group" role="group" aria-label="Demo" id="demo-group">
         <button class="pill-btn active" data-demo="auto" data-i18n="demoAuto">自动</button>
@@ -616,8 +704,8 @@
       <span class="bar-sep" aria-hidden="true"></span>
       <label class="width-control">
         <span data-i18n="widthLabel">终端宽度</span>
-        <input id="width-slider" type="range" min="48" max="125" value="125">
-        <span class="width-val" id="width-val">125</span>
+        <input id="width-slider" type="range" min="48" max="110" value="110">
+        <span class="width-val" id="width-val">110</span>
       </label>
       <span class="bar-sep" aria-hidden="true"></span>
       <div class="icon-group">
@@ -635,14 +723,21 @@
   <div class="terminal light" id="agy-preview"></div>
 
   <section class="config-card">
+    <div class="pool-section">
+      <div class="pool-head">
+        <span class="pool-title" data-i18n="poolTitle">组件池</span>
+      </div>
+      <div class="pool-drop" id="block-pool"></div>
+    </div>
+
     <div class="settings-bar">
       <div class="style-item">
-        <span data-i18n="presetLabel">预设</span>
-        <span class="help" tabindex="0" aria-describedby="preset-help">?<span class="help-tip" id="preset-help" role="tooltip" data-i18n-tip="presetTip"></span></span>
-        <div class="pill-group" role="group" aria-label="Presets" id="preset-group">
-          <button class="pill-btn active" data-preset="standard">Standard</button>
-          <button class="pill-btn" data-preset="compact">Compact</button>
-          <button class="pill-btn" data-preset="pi">Pi-Like</button>
+        <span data-i18n="textColorLabel">正文颜色</span>
+        <div class="pill-group" data-select="textColor">
+          <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
+          <button class="pill-btn" data-val="fixed" data-i18n="tcFixed" title="浅色固定黑、深色固定白，不被彩色主题染色">固定黑白</button>
+          <button class="pill-btn" data-val="muted" data-i18n="tcMuted" title="指标行正文也采用柔和灰，仅黄/红告警突出">柔和灰</button>
+          <button class="pill-btn" data-val="faint" data-i18n="tcFaint" title="整条底栏都用更浅的灰，和 pi 自带底栏一致（Pi-Agent 默认）">浅灰</button>
         </div>
       </div>
       <span class="bar-sep" aria-hidden="true"></span>
@@ -655,22 +750,14 @@
       </div>
       <span class="bar-sep" aria-hidden="true"></span>
       <div class="style-item">
-        <span data-i18n="textColorLabel">正文颜色</span>
-        <div class="pill-group" data-select="textColor">
-          <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
-          <button class="pill-btn" data-val="fixed" data-i18n="tcFixed" title="浅色固定黑、深色固定白，不被彩色主题染色">固定黑白</button>
-          <button class="pill-btn" data-val="muted" data-i18n="tcMuted" title="指标行正文也采用柔和灰，仅黄/红告警突出">柔和灰</button>
-          <button class="pill-btn" data-val="faint" data-i18n="tcFaint" title="整条底栏都用更浅的灰，和 pi 自带底栏一致（Pi-Agent 默认）">浅灰</button>
+        <span data-i18n="presetLabel">预设</span>
+        <span class="help" tabindex="0" aria-describedby="preset-help">?<span class="help-tip" id="preset-help" role="tooltip" data-i18n-tip="presetTip"></span></span>
+        <div class="pill-group" role="group" aria-label="Presets" id="preset-group">
+          <button class="pill-btn active" data-preset="standard">Standard</button>
+          <button class="pill-btn" data-preset="compact">Compact</button>
+          <button class="pill-btn" data-preset="pi">Pi-Like</button>
         </div>
       </div>
-    </div>
-
-    <div class="pool-section">
-      <div class="pool-head">
-        <span class="pool-title" data-i18n="poolTitle">组件池</span>
-        <span class="help" tabindex="0" aria-describedby="pool-help">?<span class="help-tip" id="pool-help" role="tooltip" data-i18n-tip="poolTip"></span></span>
-      </div>
-      <div class="pool-drop" id="block-pool"></div>
     </div>
 
     <div class="output-section">
@@ -699,6 +786,7 @@
         <pre class="output-box" id="output-box"></pre>
         <button class="copy-icon-btn" id="copy-btn" type="button" aria-label="Copy" title="复制"></button>
       </div>
+      <button class="output-expand" id="output-expand" type="button" aria-expanded="false" aria-controls="output-box"><span id="output-expand-label">展开多行</span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>
     </div>
   </section>
   </div>
@@ -739,6 +827,7 @@ const QUOTA_GROUPS = new Set(['quotaGroup', 'quota5h', 'quotaWeekly']);
 const QUOTA_ATOMS = new Set(['quotaGroup', ...W5, ...WK]);
 const QUOTA_ICON_ATOMS = new Set(['quota5hIcon', 'quotaWeeklyIcon']);
 const CARET_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const GRIP_SVG = '<svg class="chip-grip" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="3" cy="3" r="1"/><circle cx="7" cy="3" r="1"/><circle cx="3" cy="7" r="1"/><circle cx="7" cy="7" r="1"/><circle cx="3" cy="11" r="1"/><circle cx="7" cy="11" r="1"/></svg>';
 const FULL_OPTS = R.FULL_OPTS;
 const EDITOR_SETTINGS = { context: 'context', cache: 'cache', quota5h: 'quota', quotaWeekly: 'quota', ttft: 'ttft' };
 const firstVariant = g => Object.keys(GROUPS[g].variants)[0];
@@ -856,11 +945,15 @@ const I18N = {
     importBadJson: '不是合法的 JSON。', importBadShape: '格式不对：需要一个 settings 对象，layout 为 1–2 行。',
     importBadBlock: '这个 layout 拼不回组件池里的组件，卡在：',
     poolTitle: '组件池',
-    poolTip: [
-      ['加入', '双击组件池里的组件，或拖到状态栏'],
-      ['移除', '双击状态栏里的组件，或拖到组件池'],
-      ['调整顺序', '拖拽组件'],
-      ['调整样式', '点击组件'],
+    poolActionHint: '双击加入，或拖到状态栏',
+    chatQuestion: '怎么在网页上配置我的 statusline？',
+    chatIntro: '直接在组件池和状态栏里操作组件就好，可以实时查看效果，具体方法如下：',
+    chatOutro: '调好以后把底下的命令复制发给Agent，她会自动帮你改好设置，如果还没装插件，会先问你要不要安装。',
+    chatSteps: [
+      ['加入', '双击组件池里的组件，或直接拖进状态栏'],
+      ['移除', '双击状态栏里的组件，或拖回组件池'],
+      ['排序', '拖拽状态栏里的组件调整位置'],
+      ['调整样式', '单击对应组件即可修改'],
     ],
     variantTip: '调整样式',
     poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
@@ -870,13 +963,13 @@ const I18N = {
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
+    expandOutput: '展开多行', collapseOutput: '收起',
     settingsTip: [
       ['导入 settings.json', '把你现在的 settings.json（或 settings.mjs show 的输出）贴进来，页面会还原成对应的布局和设置，方便接着改。'],
       ['恢复默认', '把页面上的布局和设置都恢复成默认。只改这个页面，不动你电脑上的设置。'],
     ],
     agentInstallNote: '（如果你没有安装 agy-capsule-cli，请先问我要不要按 https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md 安装。）',
     outputTip: [
-      ['发给 Agent', '复制后发到 agy 对话里，Agent 会帮你改好设置。还没装本插件的话，Agent 会先问你要不要安装。'],
       ['终端命令', '在命令行里直接运行，节省 token，下次底栏刷新就生效。需要先装好 agy-capsule-cli。'],
       ['settings.json', '完整的设置文件。手动保存到 ~/.gemini/config/agy-capsule/cli/settings.json，下次底栏刷新生效。'],
     ],
@@ -893,11 +986,15 @@ const I18N = {
     importBadJson: 'Not valid JSON.', importBadShape: 'Wrong shape: expected a settings object with a 1–2 row layout.',
     importBadBlock: 'This layout does not map back to the block pool; stuck at: ',
     poolTitle: 'Block Pool',
-    poolTip: [
-      ['Add', 'double-click a block in the pool, or drag it into the statusline'],
-      ['Remove', 'double-click a block in the statusline, or drag it to the pool'],
-      ['Reorder', 'drag a block'],
-      ['Change style', 'click a block'],
+    poolActionHint: 'Double-click to add, or drag into the statusline',
+    chatQuestion: 'How do I configure my statusline on this page?',
+    chatIntro: 'Work directly with the blocks in the pool and statusline to see your changes live. Here is how:',
+    chatOutro: 'Once you are happy with it, copy the command below and send it to your Agent. She will apply the settings for you. If the plugin is not installed yet, she will ask whether you want to install it first.',
+    chatSteps: [
+      ['Add', 'double-click a block in the pool, or drag it straight into the statusline'],
+      ['Remove', 'double-click a block in the statusline, or drag it back to the pool'],
+      ['Reorder', 'drag blocks in the statusline to change their positions'],
+      ['Change style', 'click the corresponding block to edit it'],
     ],
     variantTip: 'Change style',
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
@@ -907,13 +1004,13 @@ const I18N = {
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
+    expandOutput: 'Expand', collapseOutput: 'Collapse',
     settingsTip: [
       ['Import settings.json', 'Paste your current settings.json (or the output of settings.mjs show) and the page restores that layout and those settings, so you can keep editing.'],
       ['Reset', 'Puts the layout and settings on this page back to defaults. Only this page changes, not the settings on your computer.'],
     ],
     agentInstallNote: "(If agy-capsule-cli is not installed, first ask me whether to install it following https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md.)",
     outputTip: [
-      ['Send to Agent', 'Paste into agy chat and the agent applies it. If the plugin is not installed yet, the agent asks whether to install it first.'],
       ['Terminal CLI', 'Run in your terminal to save tokens; applies on the next statusline refresh. Needs agy-capsule-cli installed.'],
       ['settings.json', 'The full settings file. Save it to ~/.gemini/config/agy-capsule/cli/settings.json; applies on the next statusline refresh.'],
     ],
@@ -925,7 +1022,8 @@ let termTheme = 'light';
 let scenarioKey = 'normal';
 let demoMode = 'auto';
 let outputTab = 'agent';
-let termWidth = 125;
+let outputExpanded = false;
+let termWidth = 110;
 let dragData = null;
 
 const WEB_DEFAULT_THRESHOLDS = { ...DEFAULT_THRESHOLDS, cacheAmber: 3, cacheRed: 5 };
@@ -1049,6 +1147,9 @@ function renderPreview() {
   const sc = SCENARIOS[scenarioKey];
   const d = scenarioData(sc, termTheme);
   const width = Math.max(1, termWidth - 1);
+  const t = I18N[lang];
+  const tipSep = lang === 'zh' ? '：' : ': ';
+  const chatTips = t.chatSteps.map(([action, detail]) => `<li><b>${esc(action)}</b>${esc(tipSep + detail)}</li>`).join('');
   const baseColor = { fixed: PALETTES[termTheme].body, muted: PALETTES[termTheme].muted, faint: PALETTES[termTheme].faint }[state.textColor] ?? null;
 
   const rowsHtml = state.layout.map((row, rowIdx) => {
@@ -1075,7 +1176,10 @@ function renderPreview() {
   const el = document.getElementById('agy-preview');
   el.classList.toggle('dark', termTheme === 'dark');
   el.classList.toggle('light', termTheme === 'light');
-  el.innerHTML = `<div class="agy-screen" style="width:${width}ch">
+  el.innerHTML = `<div class="terminal-titlebar" aria-hidden="true">
+    <div class="terminal-lights"><i class="terminal-light close"></i><i class="terminal-light minimize"></i><i class="terminal-light zoom"></i></div>
+    <div class="terminal-window-title">Antigravity</div>
+  </div><div class="agy-screen" style="width:${width}ch">
     <div class="agy-head">
       <pre class="agy-logo" aria-hidden="true">${AGY_LOGO}</pre>
       <div class="agy-info">
@@ -1086,7 +1190,16 @@ function renderPreview() {
       </div>
     </div>
     <div class="agy-rule"></div>
-    <div class="agy-input"><span class="agy-prompt">&gt;</span> Accept-edits mode: file edits auto-approved (shift+tab to cycle)</div>
+    <div class="agy-conversation">
+      <div class="agy-chat-user"><span class="agy-prompt" aria-hidden="true">&gt;</span><span>${esc(t.chatQuestion)}</span></div>
+      <div class="agy-chat-answer">
+        <p>${esc(t.chatIntro)}</p>
+        <ul>${chatTips}</ul>
+        <p>${esc(t.chatOutro)}</p>
+      </div>
+    </div>
+    <div class="agy-rule"></div>
+    <div class="agy-input"><span class="agy-prompt">&gt;</span> <span class="agy-cursor" aria-hidden="true"></span></div>
     <div class="agy-rule"></div>
     <div class="agy-status"><div class="editor-rows">${rowsHtml}</div></div>
   </div>`;
@@ -1103,16 +1216,20 @@ function syncStageWidth() {
   if (!stage || !el || !screen || !screen.offsetWidth) return;
   const tcs = getComputedStyle(el);
   const chrome = parseFloat(tcs.paddingLeft) + parseFloat(tcs.paddingRight) + parseFloat(tcs.borderLeftWidth) + parseFloat(tcs.borderRightWidth);
-  const target = Math.ceil(screen.offsetWidth + chrome);
+  // Keep the controls wide while the terminal narrows independently.
+  const ch = screen.offsetWidth / Math.max(1, termWidth - 1);
+  const target = Math.ceil((CONTROL_WIDTH - 1) * ch + chrome);
   stage.style.setProperty('--panel-w', `${target}px`);
 }
 
 const poolVariant = {};
+const poolOrder = [...GROUP_ORDER];
+let poolReturned = null;
 
 function renderPool() {
   const d = scenarioData(SCENARIOS[scenarioKey], 'light');
   const used = usedGroupSet();
-  const unused = GROUP_ORDER.filter(g => !used.has(g));
+  const unused = poolOrder.filter(g => !used.has(g));
   const pool = document.getElementById('block-pool');
 
   if (!unused.length) {
@@ -1127,8 +1244,9 @@ function renderPool() {
     const caret = hasEditor(g)
       ? `<button type="button" class="chip-caret" data-caret="${g}" draggable="false" aria-label="${esc(I18N[lang].variantTip)}">${CARET_SVG}</button>`
       : '';
-    return `<div class="pool-chip" draggable="true" data-pool-block="${g}" title="${esc(desc)}"><span class="chip-sample">${esc(sample)}</span><span class="chip-desc">${esc(desc)}</span>${caret}</div>`;
+    return `<div class="pool-chip${g === poolReturned ? ' just-returned' : ''}" draggable="true" data-pool-block="${g}" title="${esc(desc + ' · ' + I18N[lang].poolActionHint)}">${GRIP_SVG}<span class="chip-sample">${esc(sample)}</span><span class="chip-desc">${esc(desc)}</span>${caret}</div>`;
   }).join('');
+  poolReturned = null;
 
   pool.querySelectorAll('.pool-chip').forEach(chip => {
     const g = chip.dataset.poolBlock;
@@ -1172,6 +1290,15 @@ function removeBlockFromLayout(g) {
     row.left = row.left.filter(x => x.g !== g);
     row.right = row.right.filter(x => x.g !== g);
   }
+}
+
+function returnBlockToPool(it, beforeGroup = null) {
+  removeBlockFromLayout(it.g);
+  poolVariant[it.g] = it.v;
+  poolOrder.splice(poolOrder.indexOf(it.g), 1);
+  const index = beforeGroup ? poolOrder.indexOf(beforeGroup) : poolOrder.length;
+  poolOrder.splice(index, 0, it.g);
+  poolReturned = it.g;
 }
 
 function moveBlock(it, targetRow, targetSide, targetIndex) {
@@ -1281,7 +1408,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVariant
 window.addEventListener('resize', closeVariantMenu);
 
 function clearDropIndicators() {
-  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll('.drag-over, .pool-insert-before, .pool-insert-end').forEach(el => el.classList.remove('drag-over', 'pool-insert-before', 'pool-insert-end'));
 }
 
 function finishDrag() {
@@ -1364,7 +1491,7 @@ function wireEditorDrag(editorEl) {
     blk.addEventListener('dragend', finishDrag);
     blk.addEventListener('dblclick', e => {
       if (e.target.closest('[data-caret]')) return;
-      removeBlockFromLayout(g);
+      returnBlockToPool(findItem(g));
       syncUI();
     });
   });
@@ -1413,6 +1540,15 @@ function wireEditorDrag(editorEl) {
   });
 }
 
+function poolDropBefore(x, y) {
+  const chips = document.getElementById('block-pool').querySelectorAll('.pool-chip');
+  for (const chip of chips) {
+    const rect = chip.getBoundingClientRect();
+    if (y < rect.top || (y <= rect.bottom && x < rect.left + rect.width / 2)) return chip;
+  }
+  return null;
+}
+
 function wirePoolDrop() {
   const pool = document.getElementById('block-pool');
   pool.addEventListener('dragover', e => {
@@ -1421,12 +1557,18 @@ function wirePoolDrop() {
     clearDropIndicators();
     removeSlot();
     pool.classList.add('drag-over');
+    const before = poolDropBefore(e.clientX, e.clientY);
+    if (before) before.classList.add('pool-insert-before');
+    else pool.classList.add('pool-insert-end');
   });
-  pool.addEventListener('dragleave', () => pool.classList.remove('drag-over'));
+  pool.addEventListener('dragleave', e => {
+    if (!pool.contains(e.relatedTarget)) clearDropIndicators();
+  });
   pool.addEventListener('drop', e => {
     if (!dragData || dragData.source !== 'editor') return;
     e.preventDefault();
-    removeBlockFromLayout(dragData.item.g);
+    const before = poolDropBefore(e.clientX, e.clientY);
+    returnBlockToPool(dragData.item, before?.dataset.poolBlock);
     finishDrag();
     syncUI();
   });
@@ -1532,6 +1674,16 @@ function currentOutputText() {
   if (outputTab === 'agent') return `/capsule-guide ${helperArgs}\n${I18N[lang].agentInstallNote}`;
   if (outputTab === 'cli') return `node "$HOME/.gemini/config/agy-capsule/cli/settings.mjs" ${helperArgs}`;
   return buildSettingsJson();
+}
+
+function renderOutput() {
+  const text = currentOutputText();
+  document.getElementById('output-box').textContent = outputTab === 'json' && !outputExpanded
+    ? JSON.stringify(JSON.parse(text))
+    : text;
+  document.querySelector('.output-section').classList.toggle('output-expanded', outputExpanded);
+  document.getElementById('output-expand').setAttribute('aria-expanded', String(outputExpanded));
+  document.getElementById('output-expand-label').textContent = I18N[lang][outputExpanded ? 'collapseOutput' : 'expandOutput'];
 }
 
 // ---- Import an existing settings.json (raw file or the helper's `show` output) ----
@@ -1758,10 +1910,7 @@ function syncUI(opts = {}) {
     if (g) document.querySelector(`[data-block="${g}"], [data-pool-block="${g}"]`)?.classList.add('menu-open');
   }
 
-  const outText = outputTab === 'json'
-    ? JSON.stringify(JSON.parse(buildSettingsJson()))
-    : currentOutputText();
-  document.getElementById('output-box').textContent = outText;
+  renderOutput();
   const langBtn = document.getElementById('lang-toggle');
   if (langBtn) {
     langBtn.title = I18N[lang].langSwitch;
@@ -1897,6 +2046,11 @@ document.querySelectorAll('#output-tabs [data-tab]').forEach(btn => {
   });
 });
 
+document.getElementById('output-expand').addEventListener('click', () => {
+  outputExpanded = !outputExpanded;
+  renderOutput();
+});
+
 document.querySelectorAll('#demo-group [data-demo]').forEach(btn => {
   btn.addEventListener('click', () => {
     demoMode = btn.dataset.demo;
@@ -1976,8 +2130,7 @@ function fitColumns() {
   return Math.max(48, Math.floor(inner / ch) + 1);
 }
 
-// Columns the current layout needs to render in full (countdown, shortcuts and
-// quota group included), plus the 1-column right margin the renderer leaves.
+// Include the full layout and the renderer's one-column right margin.
 function requiredColumns() {
   const d = scenarioData(SCENARIOS[scenarioKey], 'dark');
   let widest = 0;
@@ -1989,14 +2142,15 @@ function requiredColumns() {
   return widest + 1;
 }
 
-const MAX_TERM_WIDTH = 125;
+const CONTROL_WIDTH = 125;
+const MAX_TERM_WIDTH = 110;
 let fittingWidth = false;
 function fitTerminalWidth(force = false) {
   if (fittingWidth) return;
   const slider = document.getElementById('width-slider');
   const atMax = termWidth >= Number(slider.max);
   const available = fitColumns();
-  // Normally cap at 125 columns; a layout that genuinely needs more widens it.
+  // Default to 110 columns; widen for the layout when the viewport allows it.
   const cols = Math.min(available, Math.max(MAX_TERM_WIDTH, requiredColumns()));
   slider.max = String(cols);
   if (!force && !atMax && termWidth <= cols) return;
