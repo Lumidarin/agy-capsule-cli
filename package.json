@@ -1,6 +1,6 @@
 {
   "name": "agy-capsule-cli",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Compact context, cache and current-model quota statusline for Antigravity CLI",
   "homepage": "https://lumidarin.github.io/agy-capsule-cli/",
   "repository": {
