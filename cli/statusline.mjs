@@ -97,7 +97,9 @@ export const LAYOUT_PRESETS = Object.freeze({
   ]),
 });
 
-export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'plain']);
+export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'plain']);
+// Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
+export function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
 // Markers in front of the 5h and weekly quota: [5h, weekly].
 export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
@@ -161,8 +163,8 @@ function contextToneFor(percentage, t) {
 }
 
 export const PALETTES = Object.freeze({
-  light: Object.freeze({ body: [22, 22, 22], muted: [91, 107, 115], neutral: [138, 144, 151], amber: [152, 97, 0], red: [208, 42, 48] }),
-  dark: Object.freeze({ body: [241, 243, 245], muted: [185, 195, 208], neutral: [185, 195, 208], amber: [255, 209, 102], red: [255, 133, 133] }),
+  light: Object.freeze({ body: [22, 22, 22], muted: [91, 107, 115], faint: [135, 144, 149], neutral: [138, 144, 151], amber: [152, 97, 0], red: [208, 42, 48] }),
+  dark: Object.freeze({ body: [241, 243, 245], muted: [185, 195, 208], faint: [150, 158, 168], neutral: [185, 195, 208], amber: [255, 209, 102], red: [255, 133, 133] }),
 });
 
 export function readTheme({ home = homedir(), platform = process.platform, env = process.env,
@@ -274,7 +276,7 @@ export function normalizeSettings(value) {
   const layout = value?.layout !== undefined && value?.layout !== null ? normalizeLayout(value.layout) : null;
   const result = {
     mode,
-    textColor: TEXT_COLOR_MODES.includes(value?.textColor) ? value.textColor : DEFAULT_SETTINGS.textColor,
+    textColor: TEXT_COLOR_MODES.includes(value?.textColor) ? value.textColor : defaultTextColor(mode),
     quotaMark: Object.hasOwn(QUOTA_MARKS, value?.quotaMark ?? '') ? value.quotaMark : DEFAULT_SETTINGS.quotaMark,
     countdownStyle: COUNTDOWN_STYLES.includes(value?.countdownStyle) ? value.countdownStyle : DEFAULT_SETTINGS.countdownStyle,
     context: DEFAULT_SETTINGS.context,
@@ -560,7 +562,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
   const prefs = normalizeSettings(settings);
   const layout = layoutOverride || effectiveLayout(prefs);
   const p = payload && typeof payload === 'object' ? payload : {};
-  const width = Math.max(1, Math.floor(number(p.terminal_width) || 80) - 2);
+  // Leave the last column free so the line never triggers the terminal's auto-wrap.
+  const width = Math.max(1, Math.floor(number(p.terminal_width) || 80) - 1);
   const context = p.context_window || {};
   const percentage = number(context.used_percentage);
   const size = number(context.context_window_size);
@@ -596,7 +599,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
   }
   const effortText = label(p.model?.effort);
   const useColor = color && prefs.textColor !== 'plain';
-  const baseTone = prefs.textColor === 'fixed' ? 'body' : prefs.textColor === 'muted' ? 'muted' : null;
+  const baseTone = { fixed: 'body', muted: 'muted', faint: 'faint' }[prefs.textColor] ?? null;
   const age = number(lastResponseAtMs) !== null ? now - lastResponseAtMs : null;
   const cacheTone = cacheToneFor(age, prefs.thresholds);
   const ctxTone = contextToneFor(percentage, prefs.thresholds);
@@ -628,9 +631,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'effort': {
         if (!effortText) return null;
-        const attach = prevId === 'model';
-        const text = attach ? `・${effortText}` : effortText;
-        return { id, plain: text, colored: text, attach };
+        const text = prevId === 'model' ? `• ${effortText}` : effortText;
+        return { id, plain: text, colored: text };
       }
       case 'tokensIn': {
         if (!totalIn) return null;
@@ -804,7 +806,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
     const padding = rightW > 0 ? ' '.repeat(Math.max(0, width - leftW - rightW)) : '';
     if (useColor) {
       if (isPureMetaRow) {
-        lines.push(tint(left.plain + padding + right.plain, 'muted', theme));
+        lines.push(tint(left.plain + padding + right.plain, prefs.textColor === 'faint' ? 'faint' : 'muted', theme));
         continue;
       }
       if (baseTone) {

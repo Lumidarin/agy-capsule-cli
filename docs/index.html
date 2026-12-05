@@ -667,6 +667,7 @@
         <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
         <button class="pill-btn" data-val="fixed" data-i18n="tcFixed" title="浅色固定黑、深色固定白，不被彩色主题染色">固定黑白</button>
         <button class="pill-btn" data-val="muted" data-i18n="tcMuted" title="指标行正文也采用柔和灰，仅黄/红告警突出">柔和灰</button>
+        <button class="pill-btn" data-val="faint" data-i18n="tcFaint" title="整条底栏都用更浅的灰，和 pi 自带底栏一致（Pi-Agent 默认）">浅灰</button>
       </div>
     </div>
   </section>
@@ -763,8 +764,8 @@ const PRESETS = {
 };
 
 const PALETTES = {
-  light: { body: 'rgb(22,22,22)', muted: 'rgb(91,107,115)', neutral: 'rgb(138,144,151)', amber: 'rgb(152,97,0)', red: 'rgb(208,42,48)' },
-  dark: { body: 'rgb(241,243,245)', muted: 'rgb(185,195,208)', neutral: 'rgb(185,195,208)', amber: 'rgb(255,209,102)', red: 'rgb(255,133,133)' },
+  light: { body: 'rgb(22,22,22)', muted: 'rgb(91,107,115)', faint: 'rgb(135,144,149)', neutral: 'rgb(138,144,151)', amber: 'rgb(152,97,0)', red: 'rgb(208,42,48)' },
+  dark: { body: 'rgb(241,243,245)', muted: 'rgb(185,195,208)', faint: 'rgb(150,158,168)', neutral: 'rgb(185,195,208)', amber: 'rgb(255,209,102)', red: 'rgb(255,133,133)' },
 };
 
 const DEFAULT_THRESHOLDS = { cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 };
@@ -864,7 +865,7 @@ const I18N = {
     poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
     ctxAlert: '上下文占用提醒', cacheAlert: '缓存过期提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
     optDot: '圆点变色', optText: '文字变色', optOff: '关闭',
-    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', quotaMarkLabel: '额度标记', countdownLabel: '倒计时格式',
+    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', tcFaint: '浅灰', quotaMarkLabel: '额度标记', countdownLabel: '倒计时格式',
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent (/capsule-guide)', tabCli: '终端命令 (settings.mjs)',
     copyTip: '复制', copiedTip: '已复制',
@@ -892,7 +893,7 @@ const I18N = {
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
     ctxAlert: 'Ctx Usage Alert', cacheAlert: 'Cache Expiry Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
     optDot: 'Dot ●', optText: 'Text', optOff: 'Off',
-    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', quotaMarkLabel: 'Quota Marker', countdownLabel: 'Countdown',
+    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', tcFaint: 'Faint Gray', quotaMarkLabel: 'Quota Marker', countdownLabel: 'Countdown',
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent (/capsule-guide)', tabCli: 'Terminal CLI (settings.mjs)',
     copyTip: 'Copy', copiedTip: 'Copied',
@@ -903,6 +904,7 @@ const I18N = {
   },
 };
 
+const defaultTextColor = mode => mode === 'pi' ? 'faint' : 'inherit';
 let lang = 'zh';
 let scenarioKey = 'normal';
 let demoMode = 'auto';
@@ -1043,9 +1045,8 @@ function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShort
     case 'model':
       return { id, plain: d.modelFull, html: esc(d.modelFull) };
     case 'effort': {
-      const attach = prevId === 'model';
-      const txt = attach ? `・${d.effort}` : d.effort;
-      return { id, plain: txt, html: esc(txt), attach };
+      const txt = prevId === 'model' ? `• ${d.effort}` : d.effort;
+      return { id, plain: txt, html: esc(txt) };
     }
     case 'tokensIn':
       return { id, plain: d.inText, html: esc(d.inText) };
@@ -1134,8 +1135,8 @@ function buildSideItems(groupItems, d, opts) {
 function renderDarkPreview() {
   const sc = SCENARIOS[scenarioKey];
   const d = scenarioData(sc, 'dark');
-  const width = Math.max(1, termWidth - 2);
-  const baseColor = state.textColor === 'fixed' ? PALETTES.dark.body : state.textColor === 'muted' ? PALETTES.dark.muted : null;
+  const width = Math.max(1, termWidth - 1);
+  const baseColor = { fixed: PALETTES.dark.body, muted: PALETTES.dark.muted, faint: PALETTES.dark.faint }[state.textColor] ?? null;
 
   const rowsHtml = state.layout.map(row => {
     const allItems = [...row.left, ...row.right];
@@ -1172,7 +1173,8 @@ function renderDarkPreview() {
     if (!lp && !rp) {
       return `<div class="editor-row"><span class="empty-hint">${esc(I18N[lang].emptyLine)}</span></div>`;
     }
-    const rowStyle = isPureMeta ? '' : (baseColor ? ` style="color:${baseColor}"` : '');
+    // Faint paints the whole footer, the meta row included, like pi's own.
+    const rowStyle = (isPureMeta && state.textColor !== 'faint') || !baseColor ? '' : ` style="color:${baseColor}"`;
     return `<div class="editor-row${isPureMeta ? ' is-meta-row' : ''}"${rowStyle}><div class="zone left">${leftInner}</div><div class="zone right">${rightInner}</div></div>`;
   }).join('');
 
@@ -1182,8 +1184,8 @@ function renderDarkPreview() {
 function renderLightEditor() {
   const sc = SCENARIOS[scenarioKey];
   const d = scenarioData(sc, 'light');
-  const width = Math.max(1, termWidth - 2);
-  const baseColor = state.textColor === 'fixed' ? PALETTES.light.body : state.textColor === 'muted' ? PALETTES.light.muted : null;
+  const width = Math.max(1, termWidth - 1);
+  const baseColor = { fixed: PALETTES.light.body, muted: PALETTES.light.muted, faint: PALETTES.light.faint }[state.textColor] ?? null;
   const opts = FULL_OPTS;
 
   const rowsHtml = state.layout.map((row, rowIdx) => {
@@ -1201,7 +1203,8 @@ function renderLightEditor() {
       }).join('');
       return `<div class="zone ${side}" data-zone-row="${rowIdx}" data-zone-side="${side}">${inner}</div>`;
     };
-    const rowStyle = isPureMeta ? '' : (baseColor ? ` style="color:${baseColor}"` : '');
+    // Faint paints the whole footer, the meta row included, like pi's own.
+    const rowStyle = (isPureMeta && state.textColor !== 'faint') || !baseColor ? '' : ` style="color:${baseColor}"`;
     return `<div class="editor-row${isPureMeta ? ' is-meta-row' : ''}"${rowStyle}>${renderZone('left')}${renderZone('right')}</div>`;
   }).join('');
 
@@ -1530,15 +1533,19 @@ function buildHelperArgs() {
   return args.join(' ');
 }
 
+function exportMode() {
+  return presetMatch()?.name || (state.layout.length === 1 ? 'pi' : 'standard');
+}
+
 function buildSettingsJson() {
   const m = presetMatch();
   const obj = {
-    mode: m?.name || (state.layout.length === 1 ? 'pi' : 'standard'),
+    mode: exportMode(),
     context: state.context,
     cache: state.cache,
     quota: state.quota,
   };
-  if (state.textColor !== 'inherit') obj.textColor = state.textColor;
+  if (state.textColor !== defaultTextColor(obj.mode)) obj.textColor = state.textColor;
   if (state.quotaMark !== 'emoji') obj.quotaMark = state.quotaMark;
   if (state.countdownStyle !== 'tight') obj.countdownStyle = state.countdownStyle;
   if (!thresholdsAreDefault()) {
@@ -1606,7 +1613,7 @@ function applySettingsObject(raw) {
     layout = regroupLayout(base.map(r => ({ left: r.left.filter(id => !off(id)), right: r.right.filter(id => !off(id)) })));
   }
   const next = {
-    textColor: ['inherit', 'fixed', 'muted'].includes(src.textColor) ? src.textColor : 'inherit',
+    textColor: ['inherit', 'fixed', 'muted', 'faint'].includes(src.textColor) ? src.textColor : defaultTextColor(mode),
     quotaMark: Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji',
     countdownStyle: COUNTDOWN_STYLES.includes(src.countdownStyle) ? src.countdownStyle : 'tight',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',
@@ -1748,6 +1755,7 @@ document.querySelectorAll('#preset-group [data-preset]').forEach(btn => {
   btn.addEventListener('click', () => {
     const p = PRESETS[btn.dataset.preset];
     if (!p) return;
+    if (state.textColor === defaultTextColor(exportMode())) state.textColor = defaultTextColor(btn.dataset.preset);
     state.layout = structuredClone(p.layouts[state.layout.length] || p.layouts[p.native]);
     state.context = p.alerts.context;
     state.cache = p.alerts.cache;
@@ -1914,7 +1922,7 @@ function fitColumns() {
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = getComputedStyle(term.querySelector('.editor-rows') || term).font;
   const ch = ctx.measureText('0'.repeat(100)).width / 100;
-  return Math.max(48, Math.floor(inner / ch) + 2);
+  return Math.max(48, Math.floor(inner / ch) + 1);
 }
 
 function fitTerminalWidth(force = false) {

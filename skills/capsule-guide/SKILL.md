@@ -31,7 +31,7 @@ If the user pastes a command from the web configurator (for example `/capsule-gu
 | `compact` | Minimal 2-row view: hides `Ctx`, `Cache`, cache %, and quota group name; keeps context %, capacity, 5h/weekly icons, quota %, and countdowns |
 | `pi` | Single-row merged pi-agent style: `↑in ↓out RcacheRead CHhit% used%/cap` on the left, `🕔 5h (reset) 📅 weekly (reset) model · effort` on the right |
 
-Switching presets resets `show.*` and custom `layout` overrides to that preset while preserving `textColor` and alert styles (`context`, `cache`, `quota`).
+Switching presets resets `show.*` and custom `layout` overrides to that preset while preserving alert styles (`context`, `cache`, `quota`) and a custom `textColor`; a `textColor` still at the old mode's default moves to the new mode's default.
 
 ### 1b. Custom ordered block layout (`layout`)
 
@@ -63,9 +63,9 @@ Shorthands: `reset` toggles both `reset5h` and `resetWeekly`; `quota` toggles al
 
 Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `plain`):
 
-| Key | `inherit` (default) | `fixed` | `muted` | `plain` |
-| --- | --- | --- | --- | --- |
-| `textColor` | Follows active terminal / color scheme foreground | Fixed black on light, white on dark | Soft muted gray (only yellow/red alerts stand out) | No ANSI color codes at all |
+| Key | `inherit` (default) | `fixed` | `muted` | `faint` (pi default) | `plain` |
+| --- | --- | --- | --- | --- | --- |
+| `textColor` | Follows active terminal / color scheme foreground | Fixed black on light, white on dark | Soft muted gray (only yellow/red alerts stand out) | Lighter gray across the whole footer, like pi's own | No ANSI color codes at all |
 
 ### 3b. Quota marker (`quotaMark`)
 

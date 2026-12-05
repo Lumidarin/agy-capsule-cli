@@ -161,6 +161,12 @@ test('alert thresholds are set in minutes / whole percents, validated, persisted
 
 test('quota marker switches between emoji, Chinese and letters, persists sparsely and resets', t => {
   const { dir, path } = setup(t);
+  assert.equal(settingsCommand(['mode', 'pi'], dir).settings.textColor, 'faint');
+  assert.equal('textColor' in JSON.parse(readFileSync(path, 'utf8')), false);
+  assert.equal(settingsCommand(['set', 'textColor', 'inherit'], dir).settings.textColor, 'inherit');
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).textColor, 'inherit');
+  assert.equal(settingsCommand(['mode', 'standard'], dir).settings.textColor, 'inherit');
+  settingsCommand(['reset'], dir);
   assert.equal(settingsCommand(['set', 'quotaMark', 'zh'], dir).settings.quotaMark, 'zh');
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).quotaMark, 'zh');
   assert.equal(settingsCommand(['set', 'quota-mark', 'en'], dir).settings.quotaMark, 'en');
