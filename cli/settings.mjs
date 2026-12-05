@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  COUNTDOWN_STYLES, DEFAULT_SETTINGS, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
+  COUNTDOWN_STYLES, DEFAULT_SETTINGS, defaultTextColor, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
   normalizeSettings, parseLayoutSpec, validThreshold,
 } from './statusline.mjs';
 
@@ -60,6 +60,9 @@ const TEXT_COLOR_ALIASES = Object.freeze({
   white: 'fixed',
   bw: 'fixed',
   muted: 'muted',
+  faint: 'faint',
+  soft: 'faint',
+  dim: 'faint',
   gray: 'muted',
   grey: 'muted',
   plain: 'plain',
@@ -75,7 +78,7 @@ export const USAGE = [
   `  mode <${MODE_NAMES.join('|')}>           Switch layout preset (alias: preset)`,
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
-  '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|plain),',
+  '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|faint|plain),',
   '                                    quotaMark (emoji|zh|en: 🕔📅 / 伍周 / 5h wk),',
   '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
   '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
@@ -143,7 +146,7 @@ function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds,
   for (const legacy of ['compact', 'contextLabel', 'cacheLabel', 'quota5hLabel', 'quotaWeeklyLabel']) {
     delete next[legacy];
   }
-  if (textColor !== DEFAULT_SETTINGS.textColor) next.textColor = textColor;
+  if (textColor !== defaultTextColor(mode)) next.textColor = textColor;
   else delete next.textColor;
   if (quotaMark !== DEFAULT_SETTINGS.quotaMark) next.quotaMark = quotaMark;
   else delete next.quotaMark;
@@ -208,6 +211,7 @@ export function settingsCommand(args = [], directory = here) {
   } else if ((action === 'mode' || action === 'preset') && rest.length === 1) {
     const target = rest[0];
     if (!Object.hasOwn(MODES, target)) throw new Error(`mode: choose ${MODE_NAMES.join(', ')}`);
+    if (textColor === defaultTextColor(mode)) textColor = defaultTextColor(target);
     mode = target;
     show = { ...MODES[mode] };
     layout = null;
@@ -226,6 +230,7 @@ export function settingsCommand(args = [], directory = here) {
       const lowerKey = key.toLowerCase();
       if (key === 'mode' || key === 'preset') {
         if (!Object.hasOwn(MODES, value)) throw new Error(`mode: choose ${MODE_NAMES.join(', ')}`);
+        if (textColor === defaultTextColor(mode)) textColor = defaultTextColor(value);
         mode = value;
         show = { ...MODES[mode] };
         layout = null;

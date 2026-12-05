@@ -26,7 +26,7 @@ test('compact mode (and legacy compact: true) hides labels, cache and extra stat
     const right = full.slice(full.lastIndexOf('\x1b[38;2;', full.indexOf('Gemini')));
     assert.match(compact, /^1\.5%\(1\.0M\) +\x1b/);
     assert.ok(compact.endsWith(right.replace('Gemini ', '')));
-    assert.equal(displayWidth(compact.replace(/\x1b\[[\d;]+m/g, '')), 118);
+    assert.equal(displayWidth(compact.replace(/\x1b\[[\d;]+m/g, '')), 119);
     assert.doesNotMatch(compact, /Ctx|Cache|working/);
   }
 });
@@ -153,7 +153,7 @@ test('real 1.5.10 cached response: context, cache hit and only the current Gemin
   assert.notEqual(samples.cachedResponse.context_window.used_percentage,
     (2171 + 8456) / 1048576 * 100);
   assert.equal(text.split('\n').length, 1);
-  assert.equal(displayWidth(text), 118);
+  assert.equal(displayWidth(text), 119);
   assert.ok(text.endsWith('📅 19%(4d0h)'));
 });
 
@@ -199,10 +199,10 @@ test('model switches select Argon or Claude; unknown models do not borrow anothe
 test('narrow rendering removes details and countdowns, retaining quota values without overflow', () => {
   for (const width of [1, 12, 20, 30, 40, 60, 80, 120]) {
     const text = plain({ ...samples.cachedResponse, terminal_width: width });
-    assert.ok(displayWidth(text) <= Math.max(1, width - 2), `${width}: ${text}`);
+    assert.ok(displayWidth(text) <= Math.max(1, width - 1), `${width}: ${text}`);
     assert.equal(text.split('\n').length, 1);
     assert.ok(text.isWellFormed());
-    assert.equal(displayWidth(text), Math.max(1, width - 2));
+    assert.equal(displayWidth(text), Math.max(1, width - 1));
     if (width >= 40) assert.match(text, /Gemini 🕔 97%/);
   }
   const narrow = plain({ ...samples.cachedResponse, terminal_width: 40 });
@@ -288,10 +288,16 @@ test('quota marker setting replaces the 5h/weekly emoji in both renderers', () =
   assert.ok(spaced.endsWith('🕔 97%(3h 0m) 📅 19%(4d 0h)'), spaced);
   assert.ok(renderStatusline(p, { now }).endsWith('🕔 97%(3h0m) 📅 19%(4d0h)'));
   assert.equal(normalizeSettings({ countdownStyle: 'nope' }).countdownStyle, 'tight');
+  // Pi mode defaults to the faint gray body, like pi's own footer; other modes keep inherit.
+  assert.equal(normalizeSettings({ mode: 'pi' }).textColor, 'faint');
+  assert.equal(normalizeSettings({ mode: 'pi', textColor: 'inherit' }).textColor, 'inherit');
+  assert.equal(normalizeSettings({}).textColor, 'inherit');
+  const faint = renderOutput(p, { now, color: true, theme: 'light', settings: { mode: 'pi' } });
+  assert.match(faint, /^\x1b\[38;2;135;144;149m/);
   for (const [style, five, week] of [['zhTight', '(3时0分)', '(4天0时)'], ['zhSpaced', '(3时 0分)', '(4天 0时)']]) {
     const zh = renderStatusline(p, { now, settings: { countdownStyle: style } });
     assert.ok(zh.endsWith(`🕔 97%${five} 📅 19%${week}`), zh);
-    assert.ok(displayWidth(zh) <= 158);
+    assert.ok(displayWidth(zh) <= 159);
   }
   assert.equal(formatCountdown('(due)', 'zhTight'), '(到期)');
   assert.equal(formatCountdown('(<1m)', 'zhSpaced'), '(<1分)');
@@ -325,7 +331,7 @@ test('all 18 reminder combinations independently control text, dots and off with
     const settings = { context, cache, quota };
     const output = renderStatusline(p, { now, color: true, lastResponseAtMs: now - 240000, settings });
     const stripped = output.replace(/\x1b\[[\d;]+m/g, '');
-    assert.equal(displayWidth(stripped), 118);
+    assert.equal(displayWidth(stripped), 119);
     assert.equal(stripped.split('\n').length, 1);
     assert.equal(output.includes('\x1b[38;2;208;42;48m92.0%'), context === 'text');
     assert.equal(output.includes('\x1b[38;2;208;42;48mCache\x1b[0m \x1b[38;2;208;42;48m79.6%'), cache === 'text');
@@ -378,8 +384,8 @@ test('install creates display defaults, updates and uninstall keep user choices'
 
 test('model row keeps name, effort and shortcut hint, without credits', () => {
   const row = renderModelLine(samples.cachedResponse);
-  assert.match(row, /^\? for shortcuts +Gemini 4 Hydrogen・medium$/);
-  assert.equal(displayWidth(row), 78);
+  assert.match(row, /^\? for shortcuts +Gemini 4 Hydrogen • medium$/);
+  assert.equal(displayWidth(row), 79);
   assert.doesNotMatch(row, /Credits|Out of credits/i);
 });
 
@@ -548,9 +554,9 @@ test('pi preset renders single-row merged layout with full model name, token sta
   const lines = out.trimEnd().split('\n');
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('↑27k ↓8.5k R483k CH99.3% 2.4%/1.0M'));
-  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Neon・medium'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Neon • medium'));
   assert.doesNotMatch(lines[0], /shortcuts|●/);
-  assert.equal(displayWidth(lines[0]), 118);
+  assert.equal(displayWidth(lines[0]), 119);
   assert.equal(formatCompactTokens(8500), '8.5k');
   assert.equal(formatCompactTokens(27000), '27k');
   assert.equal(formatCompactTokens(483000), '483k');
@@ -582,7 +588,7 @@ test('pi preset hides zero/empty token and cache blocks on a new conversation, k
   assert.equal(lines.length, 1);
   assert.ok(lines[0].startsWith('0.0%/1.0M '));
   assert.doesNotMatch(lines[0], /↑|↓|R--|CH--|●/);
-  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Hydrogen・high'));
+  assert.ok(lines[0].endsWith('🕔 100%(5h1m) 📅 100%(7d0h) Gemini 4 Hydrogen • high'));
 
   // Empty current_usage (0 input + 0 cached) after a turn shows R0 while omitting CH--.
   const emptyUsage = renderOutput({
@@ -626,9 +632,9 @@ test('custom layout supports arbitrary block ordering, 1/2 rows and graceful nar
   const rows = renderLayoutRows(p, { now, settings: { layout, cache: 'off', quota: 'off' } });
   assert.equal(rows.length, 1);
   assert.ok(rows[0].startsWith('1.5%/1.0M ↑15k'));
-  assert.ok(rows[0].endsWith('Gemini 4 Hydrogen・medium 97%'));
-  assert.equal(displayWidth(rows[0]), 98);
+  assert.ok(rows[0].endsWith('Gemini 4 Hydrogen • medium 97%'));
+  assert.equal(displayWidth(rows[0]), 99);
 
   const narrow = renderLayoutRows({ ...p, terminal_width: 24 }, { now, settings: { layout, cache: 'off', quota: 'off' } });
-  assert.ok(displayWidth(narrow[0]) <= 22);
+  assert.ok(displayWidth(narrow[0]) <= 23);
 });
