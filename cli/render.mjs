@@ -1,4 +1,4 @@
-// Pure rendering: no Node APIs, so the web configurator imports this same file.
+// Pure rendering: no Node APIs. docs/render.js is built from this file for the web configurator.
 export const MODES = Object.freeze({
   standard: Object.freeze({
     contextLabel: true,

@@ -1,5 +1,7 @@
-// Pure rendering: no Node APIs, so the web configurator imports this same file.
-export const MODES = Object.freeze({
+// Generated from cli/render.mjs by `npm run sync-docs`. Do not edit.
+(() => {
+// Pure rendering: no Node APIs. docs/render.js is built from this file for the web configurator.
+const MODES = Object.freeze({
   standard: Object.freeze({
     contextLabel: true,
     context: true,
@@ -44,8 +46,8 @@ export const MODES = Object.freeze({
   }),
 });
 
-export const SHOW_KEYS = Object.freeze(Object.keys(MODES.standard));
-export const BLOCK_KEYS = Object.freeze([
+const SHOW_KEYS = Object.freeze(Object.keys(MODES.standard));
+const BLOCK_KEYS = Object.freeze([
   'shortcuts',
   'model',
   'effort',
@@ -69,7 +71,7 @@ export const BLOCK_KEYS = Object.freeze([
 ]);
 const BLOCK_SET = new Set(BLOCK_KEYS);
 
-export const LAYOUT_PRESETS = Object.freeze({
+const LAYOUT_PRESETS = Object.freeze({
   standard: Object.freeze([
     Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) }),
     Object.freeze({
@@ -92,18 +94,18 @@ export const LAYOUT_PRESETS = Object.freeze({
   ]),
 });
 
-export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'plain']);
+const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'plain']);
 // Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
-export function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
+function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
 // Markers in front of the 5h and weekly quota: [5h, weekly].
-export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
+const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
 // Terminal palette: follow AGY / the OS ('auto'), or force one.
-export const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
-export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
+const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
+const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
 const ZH_UNITS = { d: '天', h: '时', m: '分' };
 
-export function formatCountdown(text, style = DEFAULT_SETTINGS.countdownStyle) {
+function formatCountdown(text, style = DEFAULT_SETTINGS.countdownStyle) {
   let out = text;
   if (style === 'zhTight' || style === 'zhSpaced') {
     out = out.replace(/(\d)([dhm])/g, (_, n, u) => n + ZH_UNITS[u]).replace('due', '到期');
@@ -113,13 +115,13 @@ export function formatCountdown(text, style = DEFAULT_SETTINGS.countdownStyle) {
 
 // Cache thresholds are minutes since the last response; context thresholds are used %;
 // quota thresholds are remaining % (yellow at <= quotaAmber, red at <= quotaRed).
-export const DEFAULT_THRESHOLDS = Object.freeze({ cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 });
-export const THRESHOLD_LIMITS = Object.freeze({
+const DEFAULT_THRESHOLDS = Object.freeze({ cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 });
+const THRESHOLD_LIMITS = Object.freeze({
   cacheAmber: [1, 999], cacheRed: [1, 999], contextAmber: [1, 100], contextRed: [1, 100], quotaAmber: [0, 100], quotaRed: [0, 100],
 });
-export const THRESHOLD_KEYS = Object.freeze(Object.keys(DEFAULT_THRESHOLDS));
+const THRESHOLD_KEYS = Object.freeze(Object.keys(DEFAULT_THRESHOLDS));
 
-export const DEFAULT_SETTINGS = Object.freeze({
+const DEFAULT_SETTINGS = Object.freeze({
   mode: 'standard',
   textColor: 'inherit',
   quotaMark: 'emoji',
@@ -132,12 +134,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
   show: MODES.standard,
 });
 
-export function validThreshold(key, value) {
+function validThreshold(key, value) {
   const [min, max] = THRESHOLD_LIMITS[key] || [];
   return Number.isInteger(value) && value >= min && value <= max;
 }
 
-export function normalizeThresholds(value) {
+function normalizeThresholds(value) {
   const result = { ...DEFAULT_THRESHOLDS };
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     for (const key of THRESHOLD_KEYS) if (validThreshold(key, value[key])) result[key] = value[key];
@@ -160,12 +162,12 @@ function contextToneFor(percentage, t) {
   return percentage >= t.contextRed ? 'red' : percentage >= t.contextAmber ? 'amber' : 'neutral';
 }
 
-export const PALETTES = Object.freeze({
+const PALETTES = Object.freeze({
   light: Object.freeze({ body: [22, 22, 22], muted: [91, 107, 115], faint: [135, 144, 149], neutral: [138, 144, 151], amber: [152, 97, 0], red: [208, 42, 48] }),
   dark: Object.freeze({ body: [241, 243, 245], muted: [185, 195, 208], faint: [150, 158, 168], neutral: [185, 195, 208], amber: [255, 209, 102], red: [255, 133, 133] }),
 });
 
-export function normalizeLayout(value) {
+function normalizeLayout(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
   const seen = new Set();
   const rows = [];
@@ -191,7 +193,7 @@ export function normalizeLayout(value) {
   return rows;
 }
 
-export function parseLayoutSpec(spec) {
+function parseLayoutSpec(spec) {
   if (typeof spec !== 'string') return null;
   const trimmed = spec.trim();
   if (!trimmed) return null;
@@ -207,7 +209,7 @@ export function parseLayoutSpec(spec) {
   return normalizeLayout(parsed);
 }
 
-export function formatLayoutSpec(layout) {
+function formatLayoutSpec(layout) {
   if (!Array.isArray(layout) || !layout.length) return '';
   return layout.map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
 }
@@ -215,7 +217,7 @@ export function formatLayoutSpec(layout) {
 // Every mode renders through a layout: an explicit one, or a preset filtered by
 // the `show` flags. Standard and compact share the full standard layout and differ
 // only in their default flags, so `show` can also turn a block back on in compact.
-export function effectiveLayout(settings) {
+function effectiveLayout(settings) {
   const prefs = normalizeSettings(settings);
   if (prefs.layout) return prefs.layout;
   const keep = id => prefs.show[id] !== false;
@@ -223,7 +225,7 @@ export function effectiveLayout(settings) {
   return base.map(r => ({ left: r.left.filter(keep), right: r.right.filter(keep) }));
 }
 
-export function normalizeSettings(value) {
+function normalizeSettings(value) {
   const mode = value?.mode && Object.hasOwn(MODES, value.mode)
     ? value.mode
     : value?.compact === true ? 'compact' : DEFAULT_SETTINGS.mode;
@@ -286,17 +288,17 @@ function charWidth(ch) {
   return 1;
 }
 
-export function displayWidth(text) {
+function displayWidth(text) {
   let w = 0;
   for (const ch of text) w += charWidth(ch);
   return w;
 }
 
-export function cleanModelName(payload) {
+function cleanModelName(payload) {
   return label(payload?.model?.display_name || payload?.model?.id || '--').replace(/\s*\((?:low|medium|high|xhigh|max)\)$/i, '');
 }
 
-export function shortModelName(payload) {
+function shortModelName(payload) {
   const full = cleanModelName(payload);
   const stripped = full.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
   return stripped || full;
@@ -305,24 +307,24 @@ export function shortModelName(payload) {
 // Row helpers kept for callers that want one part of the default two-row output.
 const MODEL_ROW = Object.freeze([Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) })]);
 
-export function renderModelLine(payload, color = false, theme = 'light', textColor = DEFAULT_SETTINGS.textColor) {
+function renderModelLine(payload, color = false, theme = 'light', textColor = DEFAULT_SETTINGS.textColor) {
   return renderLayoutRows(payload, { color, theme, settings: { textColor }, layout: MODEL_ROW })[0] ?? '';
 }
 
-export function renderStatusline(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
+function renderStatusline(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
   const rows = effectiveLayout(settings).filter(r => ![...r.left, ...r.right].every(id => META_BLOCKS.has(id)));
   if (!rows.length) return '';
   return renderLayoutRows(payload, { now, color, lastResponseAtMs, settings, theme, layout: rows }).join('\n');
 }
 
-export function formatTokens(value) {
+function formatTokens(value) {
   const n = number(value);
   if (n === null) return '--';
   if (n < 1000) return String(Math.round(n));
   return n < 999950 ? `${(n / 1000).toFixed(1)}K` : `${(n / 1000000).toFixed(1)}M`;
 }
 
-export function formatCompactTokens(value) {
+function formatCompactTokens(value) {
   const n = number(value);
   if (n === null) return '--';
   if (n < 1000) return String(Math.round(n));
@@ -331,7 +333,7 @@ export function formatCompactTokens(value) {
   return `${(n / 1000000).toFixed(1)}M`;
 }
 
-export function resetText(bucket, now) {
+function resetText(bucket, now) {
   const timestamp = typeof bucket.reset_time === 'string' ? Date.parse(bucket.reset_time) : NaN;
   const seconds = Number.isFinite(timestamp) ? (timestamp - now) / 1000 : number(bucket.reset_in_seconds);
   if (seconds === null) return '';
@@ -382,7 +384,7 @@ function paintBase(text, tone, theme = 'light') {
   return code + text.replaceAll('\x1b[0m', code) + '\x1b[0m';
 }
 
-export function fallbackStatusline(settings) {
+function fallbackStatusline(settings) {
   const { show } = normalizeSettings(settings);
   const ctxParts = [];
   if (show.contextLabel) ctxParts.push('Ctx');
@@ -397,7 +399,7 @@ export function fallbackStatusline(settings) {
 }
 
 const META_BLOCKS = new Set(['shortcuts', 'model', 'effort']);
-export const CACHE_BLOCKS = new Set(['cacheLabel', 'cache', 'cacheCompact']);
+const CACHE_BLOCKS = new Set(['cacheLabel', 'cache', 'cacheCompact']);
 const QUOTA_BLOCKS = new Set(['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']);
 
 function selectedQuotaBuckets(quota, model) {
@@ -427,16 +429,16 @@ function layoutShowFlags(layout) {
 
 
 // Optional pieces a row gives up when it runs out of room, least important first.
-export const FIT_DROP_ORDER = Object.freeze([
+const FIT_DROP_ORDER = Object.freeze([
   'withShortcuts', 'withQuotaGroup', 'withCountdown', 'withCapacity',
   'withCacheRead', 'withTokens', 'withCache',
   'withQuotaIcon', 'withQuotaDot', 'withQuotaValue', 'withEffort',
 ]);
-export const FULL_OPTS = Object.freeze(Object.fromEntries(FIT_DROP_ORDER.map(key => [key, true])));
+const FULL_OPTS = Object.freeze(Object.fromEntries(FIT_DROP_ORDER.map(key => [key, true])));
 
 // Everything one refresh needs, computed once. Returns null when the statusline
 // should stay empty (signing in, or the payload is missing data the layout needs).
-export function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, layout = null } = {}) {
+function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, layout = null } = {}) {
   const prefs = normalizeSettings(settings);
   const rows = layout || effectiveLayout(prefs);
   const p = payload && typeof payload === 'object' ? payload : {};
@@ -482,8 +484,8 @@ export function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs 
 // A rendered block: text pieces with an optional alert tone each. `attach` glues
 // it to the block before it with no space, e.g. "1.5%(1.0M)" or "96%(2h26m)".
 const piece = (id, text, tone = null, attach = false) => ({ id, parts: [{ text, tone }], attach });
-export const itemText = item => item.parts.map(part => part.text).join('');
-export function joinItems(items, partText = part => part.text) {
+const itemText = item => item.parts.map(part => part.text).join('');
+function joinItems(items, partText = part => part.text) {
   return items.map((it, i) => (i && !it.attach ? ' ' : '') + it.parts.map(partText).join('')).join('');
 }
 const itemsWidth = items => displayWidth(joinItems(items));
@@ -578,7 +580,7 @@ function renderAtom(f, id, prevId, opts) {
 }
 
 // One side of a row, alert dots included. Dots always carry their tone.
-export function sideItems(f, ids, opts = FULL_OPTS) {
+function sideItems(f, ids, opts = FULL_OPTS) {
   const items = [];
   let prevId = null;
   for (const id of ids) {
@@ -628,7 +630,7 @@ function clipItems(items, budget) {
 }
 
 // Fit one layout row into `width` columns: drop optional pieces first, clip last.
-export function fitRow(f, row, width = f.width) {
+function fitRow(f, row, width = f.width) {
   let opts = { ...FULL_OPTS };
   let left = sideItems(f, row.left, opts);
   let right = sideItems(f, row.right, opts);
@@ -660,12 +662,12 @@ export function fitRow(f, row, width = f.width) {
   return { left, right, leftWidth, rightWidth, padding };
 }
 
-export const isMetaRow = row => {
+const isMetaRow = row => {
   const ids = [...row.left, ...row.right];
   return ids.length > 0 && ids.every(id => META_BLOCKS.has(id));
 };
 
-export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light', layout = null } = {}) {
+function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light', layout = null } = {}) {
   const f = prepareFrame(payload, { now, lastResponseAtMs, sessionCacheReadTokens, settings, layout });
   if (!f) return [];
   const useColor = color && f.prefs.textColor !== 'plain';
@@ -692,7 +694,9 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
 }
 
 
-export function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
+function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
   const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings, theme });
   return rows.length ? rows.join('\n') + '\n' : '';
 }
+window.CapsuleRender = Object.freeze({ MODES, SHOW_KEYS, BLOCK_KEYS, LAYOUT_PRESETS, TEXT_COLOR_MODES, defaultTextColor, QUOTA_MARKS, THEME_SETTINGS, COUNTDOWN_STYLES, formatCountdown, DEFAULT_THRESHOLDS, THRESHOLD_LIMITS, THRESHOLD_KEYS, DEFAULT_SETTINGS, validThreshold, normalizeThresholds, PALETTES, normalizeLayout, parseLayoutSpec, formatLayoutSpec, effectiveLayout, normalizeSettings, displayWidth, cleanModelName, shortModelName, renderModelLine, renderStatusline, formatTokens, formatCompactTokens, resetText, fallbackStatusline, CACHE_BLOCKS, FIT_DROP_ORDER, FULL_OPTS, prepareFrame, itemText, joinItems, sideItems, fitRow, isMetaRow, renderLayoutRows, renderOutput });
+})();

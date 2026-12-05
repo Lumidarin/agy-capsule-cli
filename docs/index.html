@@ -693,10 +693,12 @@
 </div>
 <div id="variant-menu" class="variant-menu" role="menu" hidden></div>
 
-<script type="module">
-// The preview renders through the CLI's own render.mjs (docs/render.mjs is an
-// exact copy, checked by the tests), so what you see here is what agy shows.
-import * as R from './render.mjs';
+<script src="render.js"></script>
+<script>
+// The preview renders through the CLI's own cli/render.mjs (docs/render.js is
+// generated from it by `npm run sync-docs` and checked by the tests), so what
+// you see here is what agy shows. A plain script, so file:// works too.
+const R = window.CapsuleRender;
 
 // Each group is one thing on the statusline; its variants are fixed runs of the
 // renderer's atomic block ids, so the exported layout format is unchanged.

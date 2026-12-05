@@ -10,6 +10,7 @@ import {
   shortModelName, formatCompactTokens, parseLayoutSpec, formatLayoutSpec,
 } from '../cli/statusline.mjs';
 import { configure } from '../cli/install.mjs';
+import { buildBrowserRender } from '../scripts/sync-docs.mjs';
 
 const samples = JSON.parse(readFileSync(new URL('./fixtures/cli-statusline-1.5.10.json', import.meta.url), 'utf8'));
 const now = Date.parse('2026-11-17T12:30:00Z');
@@ -707,11 +708,18 @@ test('session cache-read sum is cached and only new rows are decoded; changed hi
   assert.equal(sessionCacheRead(db, id), 2500);
 });
 
-test('the web configurator renders with an exact copy of cli/render.mjs (run npm run sync-docs)', () => {
+test('the web configurator renders with docs/render.js built from cli/render.mjs (run npm run sync-docs)', () => {
   const cli = readFileSync(new URL('../cli/render.mjs', import.meta.url), 'utf8');
-  const docs = readFileSync(new URL('../docs/render.mjs', import.meta.url), 'utf8');
-  assert.equal(docs, cli, 'docs/render.mjs is out of date: run npm run sync-docs');
+  const docs = readFileSync(new URL('../docs/render.js', import.meta.url), 'utf8');
+  assert.equal(docs, buildBrowserRender(cli), 'docs/render.js is out of date: run npm run sync-docs');
   const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
-  assert.match(html, /<script type="module">[\s\S]*import \* as R from '\.\/render\.mjs'/);
+  // A plain script (not type="module") so the page also works opened from disk.
+  assert.match(html, /<script src="render\.js"><\/script>/);
+  assert.doesNotMatch(html, /type="module"/);
   assert.doesNotMatch(cli, /from 'node:|require\(|\bBuffer\b|process\./, 'render.mjs must stay browser-safe');
+  // The built file runs without modules and exposes the renderer.
+  const sandbox = { window: {} };
+  new Function('window', docs)(sandbox.window);
+  assert.equal(typeof sandbox.window.CapsuleRender.fitRow, 'function');
+  assert.equal(typeof sandbox.window.CapsuleRender.prepareFrame, 'function');
 });

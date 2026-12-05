@@ -42,6 +42,6 @@
     "remove": "node cli/install.mjs uninstall",
     "preview": "node scripts/preview.mjs",
     "release": "node scripts/release.mjs",
-    "sync-docs": "node -e \"require('node:fs').copyFileSync('cli/render.mjs','docs/render.mjs')\""
+    "sync-docs": "node scripts/sync-docs.mjs"
   }
 }
