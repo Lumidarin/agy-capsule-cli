@@ -674,6 +674,7 @@
           <button class="pill-btn active" data-tab="agent" data-i18n="tabAgent">发给 Agent</button>
           <button class="pill-btn" data-tab="cli" data-i18n="tabCli">终端命令</button>
           <button class="pill-btn" data-tab="json">settings.json</button>
+          <span class="help" tabindex="0" aria-describedby="output-help">?<span class="help-tip" id="output-help" role="tooltip" data-i18n-tip="outputTip"></span></span>
         </div>
         <div class="pill-group">
           <button class="pill-btn" id="import-btn" type="button" data-i18n="importBtn">导入 settings.json</button>
@@ -861,9 +862,11 @@ const I18N = {
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
-    hintAgent: '直接粘贴到 Antigravity 对话中发送，已安装 /capsule-guide skill 的 Agent 会自动调用本地 helper 生效。',
-    hintCli: '在 PowerShell / bash / zsh 中运行即可，无需消耗模型调用；下一次底栏刷新生效。',
-    hintJson: '保存到 ~/.gemini/config/agy-capsule/cli/settings.json；下一次底栏刷新生效。',
+    outputTip: [
+      ['发给 Agent', '复制后发到 agy 对话里，Agent 会用 /capsule-guide skill 改好设置。如果 Agent 说找不到这个 skill：在 agy-capsule-cli 目录运行 node cli/install.mjs（默认会一起装上），再在 agy 里输入 /skills reload。还没装过 Capsule CLI，就先把这句发给 Agent：请按 https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md 帮我安装 agy-capsule-cli。'],
+      ['终端命令', '在 PowerShell / bash / zsh 里直接运行，不经过模型、不花额度，下次底栏刷新就生效。需要先装好 Capsule CLI。'],
+      ['settings.json', '完整的设置文件。手动保存到 ~/.gemini/config/agy-capsule/cli/settings.json，下次底栏刷新生效。'],
+    ],
   },
   en: {
     presetLabel: 'Presets',
@@ -891,9 +894,11 @@ const I18N = {
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
-    hintAgent: 'Paste directly into Antigravity chat. With /capsule-guide installed, your agent applies it via the local helper.',
-    hintCli: 'Run directly in PowerShell, bash, or zsh with zero model calls. Applies on the next statusline refresh.',
-    hintJson: 'Save to ~/.gemini/config/agy-capsule/cli/settings.json. Applies on the next statusline refresh.',
+    outputTip: [
+      ['Send to Agent', 'Paste into agy chat; the agent applies it with the /capsule-guide skill. If the agent cannot find that skill, run node cli/install.mjs in your agy-capsule-cli folder (it installs the skill by default), then type /skills reload in agy. If Capsule CLI is not installed yet, first send the agent: Please install agy-capsule-cli following https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md'],
+      ['Terminal CLI', 'Run in PowerShell, bash or zsh. No model call, no quota used; applies on the next statusline refresh. Needs Capsule CLI installed.'],
+      ['settings.json', 'The full settings file. Save it to ~/.gemini/config/agy-capsule/cli/settings.json; applies on the next statusline refresh.'],
+    ],
   },
 };
 
