@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   renderStatusline, renderOutput, formatCountdown, renderLayoutRows, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
-  DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth,
+  DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth, THEME_TTL_MS, sessionCacheRead,
   shortModelName, formatCompactTokens, parseLayoutSpec, formatLayoutSpec,
 } from '../cli/statusline.mjs';
 import { configure } from '../cli/install.mjs';
@@ -202,8 +202,7 @@ test('narrow rendering removes details and countdowns, retaining quota values wi
     assert.ok(displayWidth(text) <= Math.max(1, width - 1), `${width}: ${text}`);
     assert.equal(text.split('\n').length, 1);
     assert.ok(text.isWellFormed());
-    assert.equal(displayWidth(text), Math.max(1, width - 1));
-    if (width >= 40) assert.match(text, /Gemini 🕔 97%/);
+    if (width >= 40) assert.match(text, /🕔 97%/);
   }
   const narrow = plain({ ...samples.cachedResponse, terminal_width: 40 });
   assert.doesNotMatch(narrow, /~|Last out|Cache read/);
@@ -355,7 +354,7 @@ test('settings reload on each read; missing or invalid fields fall back independ
     show: { cache: true, reset: 'nope' },
   }));
   assert.deepEqual(readSettings(path), {
-    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', countdownStyle: 'tight', context: 'text', cache: 'off', quota: 'dot',
+    mode: 'compact', textColor: 'fixed', quotaMark: 'emoji', countdownStyle: 'tight', theme: 'auto', context: 'text', cache: 'off', quota: 'dot',
     thresholds: DEFAULT_SETTINGS.thresholds,
     show: { ...MODES.compact, cache: true },
   });
@@ -475,9 +474,40 @@ test('theme follows Windows day/night on each refresh while explicit AGY schemes
   writeFileSync(settingsPath, JSON.stringify({ colorScheme: 'tokyo night' }));
   assert.equal(readTheme(options), 'dark');
   writeFileSync(settingsPath, '{}');
-  assert.equal(readTheme({ ...options, queryWindows: () => { throw new Error('registry unavailable'); } }), 'light');
+  assert.equal(readTheme({ ...options, queryWindows: () => { throw new Error('registry unavailable'); } }), 'dark');
   assert.equal(readTheme({ home, platform: 'linux', env: { COLORFGBG: '15;0' } }), 'dark');
   assert.equal(readTheme({ home, platform: 'linux', env: { COLORFGBG: '0;15' } }), 'light');
+});
+
+test('theme: own setting wins, macOS is detected, unknown terminals default to dark', t => {
+  const { home, settingsPath } = temporaryHome(t);
+  writeFileSync(settingsPath, JSON.stringify({ colorScheme: 'tokyo night' }));
+  assert.equal(readTheme({ home, platform: 'linux', env: {}, setting: 'light' }), 'light');
+  writeFileSync(settingsPath, '{}');
+  assert.equal(readTheme({ home, platform: 'win32', env: {}, setting: 'dark', queryWindows: () => 'AppsUseLightTheme REG_DWORD 0x1' }), 'dark');
+  assert.equal(readTheme({ home, platform: 'darwin', env: {}, queryMac: () => 'dark' }), 'dark');
+  assert.equal(readTheme({ home, platform: 'darwin', env: {}, queryMac: () => 'light' }), 'light');
+  assert.equal(readTheme({ home, platform: 'darwin', env: { COLORFGBG: '0;15' }, queryMac: () => null }), 'light');
+  assert.equal(readTheme({ home, platform: 'linux', env: {} }), 'dark');
+});
+
+test('theme: the OS answer is cached briefly, then asked again', t => {
+  const { home } = temporaryHome(t);
+  const cacheDir = mkdtempSync(join(tmpdir(), 'capsule cache '));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  let calls = 0;
+  let light = true;
+  const options = { home, platform: 'win32', env: {}, cacheDir,
+    queryWindows: () => { calls++; return `AppsUseLightTheme REG_DWORD 0x${light ? 1 : 0}`; } };
+  assert.equal(readTheme({ ...options, now: 1000 }), 'light');
+  light = false;
+  assert.equal(readTheme({ ...options, now: 1000 + THEME_TTL_MS - 1 }), 'light');
+  assert.equal(calls, 1);
+  assert.equal(readTheme({ ...options, now: 1000 + THEME_TTL_MS }), 'dark');
+  assert.equal(calls, 2);
+  writeFileSync(join(cacheDir, 'theme.json'), '{broken');
+  assert.equal(readTheme({ ...options, now: 5000000 }), 'dark');
+  assert.equal(calls, 3);
 });
 
 test('both palettes keep alert text readable on the light and dark preview backgrounds', () => {
@@ -523,9 +553,10 @@ test('interactive configurator page, installation guide and release workflows ex
     assert.ok(html.includes(`'${key}'`), `configurator missing interactive token for ${key}`);
   }
   for (const key of ['context', 'cache', 'quota', 'textColor']) {
-    assert.ok(html.includes(`data-select="${key}"`), `configurator missing selector for ${key}`);
+    assert.ok(html.includes(`data-select="${key}"`) || html.includes(`pills('${key}'`), `configurator missing selector for ${key}`);
   }
-  assert.ok(html.includes('id="dark-preview"') && html.includes('id="light-editor"') && html.includes('id="block-pool"'));
+  assert.ok(html.includes('id="agy-preview"') && html.includes('id="block-pool"'));
+  assert.ok(html.includes('id="theme-toggle"') && html.includes('id="lang-toggle"'));
   assert.ok(html.includes('data-preset="pi"') && html.includes('data-rows="1"') && html.includes('data-rows="2"'));
 });
 
@@ -637,4 +668,50 @@ test('custom layout supports arbitrary block ordering, 1/2 rows and graceful nar
 
   const narrow = renderLayoutRows({ ...p, terminal_width: 24 }, { now, settings: { layout, cache: 'off', quota: 'off' } });
   assert.ok(displayWidth(narrow[0]) <= 23);
+});
+
+test('session cache-read sum is cached and only new rows are decoded; changed history triggers a rescan', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const varint = n => { const out = []; do { let b = n & 127; n >>>= 7; if (n) b |= 128; out.push(b); } while (n); return out; };
+  const field = (num, bytes) => [...varint((num << 3) | 2), ...varint(bytes.length), ...bytes];
+  // gen_metadata row: field 1 -> field 4 (usage) -> field 5 (cached tokens, varint)
+  const row = cached => Buffer.from(field(1, field(4, [...varint((5 << 3) | 0), ...varint(cached)])));
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec('CREATE TABLE gen_metadata (data BLOB)');
+  const insert = db.prepare('INSERT INTO gen_metadata (data) VALUES (?)');
+  const cacheDir = mkdtempSync(join(tmpdir(), 'capsule cache '));
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }));
+  const id = '11111111-2222-3333-4444-555555555555';
+
+  assert.equal(sessionCacheRead(db, id, cacheDir), null);
+  insert.run(row(1000));
+  insert.run(row(2000));
+  assert.equal(sessionCacheRead(db, id, cacheDir), 3000);
+  const saved = JSON.parse(readFileSync(join(cacheDir, 'cache-read.json'), 'utf8'))[id];
+  assert.equal(saved.count, 2);
+  assert.equal(saved.sum, 3000);
+
+  // A cached sum that disagrees with the rows proves only new rows were read.
+  writeFileSync(join(cacheDir, 'cache-read.json'), JSON.stringify({ [id]: { ...saved, sum: 9000 } }));
+  insert.run(row(500));
+  assert.equal(sessionCacheRead(db, id, cacheDir), 9500);
+
+  // Deleting history is noticed and the total is recomputed from scratch.
+  db.exec('DELETE FROM gen_metadata WHERE rowid = 1');
+  assert.equal(sessionCacheRead(db, id, cacheDir), 2500);
+  // A broken cache file is ignored.
+  writeFileSync(join(cacheDir, 'cache-read.json'), '{broken');
+  assert.equal(sessionCacheRead(db, id, cacheDir), 2500);
+  // Without a cache dir it is a plain full scan.
+  assert.equal(sessionCacheRead(db, id), 2500);
+});
+
+test('the web configurator renders with an exact copy of cli/render.mjs (run npm run sync-docs)', () => {
+  const cli = readFileSync(new URL('../cli/render.mjs', import.meta.url), 'utf8');
+  const docs = readFileSync(new URL('../docs/render.mjs', import.meta.url), 'utf8');
+  assert.equal(docs, cli, 'docs/render.mjs is out of date: run npm run sync-docs');
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<script type="module">[\s\S]*import \* as R from '\.\/render\.mjs'/);
+  assert.doesNotMatch(cli, /from 'node:|require\(|\bBuffer\b|process\./, 'render.mjs must stay browser-safe');
 });

@@ -1,7 +1,6 @@
 {
   "name": "agy-capsule-cli",
   "version": "0.2.1",
-  "private": true,
   "description": "Compact context, cache and current-model quota statusline for Antigravity CLI",
   "homepage": "https://lumidarin.github.io/agy-capsule-cli/",
   "repository": {
@@ -20,6 +19,18 @@
     "context"
   ],
   "type": "module",
+  "bin": {
+    "agy-capsule-cli": "cli/install.mjs"
+  },
+  "files": [
+    "cli/statusline.mjs",
+    "cli/render.mjs",
+    "cli/settings.mjs",
+    "cli/install.mjs",
+    "cli/skill-install.mjs",
+    "skills/",
+    "CHANGELOG.md"
+  ],
   "license": "MIT",
   "engines": {
     "node": ">=22.13.0"
@@ -30,6 +41,7 @@
     "setup:no-skill": "node cli/install.mjs install --no-skill",
     "remove": "node cli/install.mjs uninstall",
     "preview": "node scripts/preview.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "sync-docs": "node -e \"require('node:fs').copyFileSync('cli/render.mjs','docs/render.mjs')\""
   }
 }

@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+#!/usr/bin/env node
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,7 +15,9 @@ const INITIAL_SETTINGS = Object.freeze({
   cache: DEFAULT_SETTINGS.cache,
   quota: DEFAULT_SETTINGS.quota,
 });
-export const USAGE = 'Usage: node cli/install.mjs [install [--no-skill] | uninstall]';
+// statusline.mjs imports render.mjs, so they must always be installed together.
+const PROGRAM_FILES = Object.freeze(['statusline.mjs', 'render.mjs', 'settings.mjs']);
+export const USAGE = 'Usage: npx agy-capsule-cli [install [--no-skill] | uninstall]  (or: node cli/install.mjs ...)';
 
 export function parseArgs(argv = []) {
   let action = null;
@@ -61,9 +64,11 @@ export function configure(action, { home = homedir(), executable = realpathSync(
       writeJson(settingsPath, settings);
     }
     // Keep display preferences and the /capsule-guide skill; never remove agent links.
-    if (existsSync(script)) unlinkSync(script);
-    const helper = join(installDir, 'settings.mjs');
-    if (existsSync(helper)) unlinkSync(helper);
+    for (const file of PROGRAM_FILES) {
+      const path = join(installDir, file);
+      if (existsSync(path)) unlinkSync(path);
+    }
+    rmSync(join(installDir, '.cache'), { recursive: true, force: true });
     unlinkSync(backupPath);
     return 'Removed CLI statusline; restored its previous setting if still selected. Display settings and /capsule-guide skill were kept. Restart agy.';
   }
@@ -75,8 +80,7 @@ export function configure(action, { home = homedir(), executable = realpathSync(
   // Re-install keeps the original backup unless the user selected another renderer.
   const previous = backup && settings.statusLine?.command === backup.installedCommand
     ? backup : { hadStatusLine: Object.hasOwn(settings, 'statusLine'), statusLine: settings.statusLine ?? null };
-  copyFileSync(join(source, 'statusline.mjs'), script);
-  copyFileSync(join(source, 'settings.mjs'), join(installDir, 'settings.mjs'));
+  for (const file of PROGRAM_FILES) copyFileSync(join(source, file), join(installDir, file));
   const displaySettingsPath = join(installDir, 'settings.json');
   if (!existsSync(displaySettingsPath)) writeJson(displaySettingsPath, INITIAL_SETTINGS);
   writeJson(backupPath, { ...previous, installedCommand: command });
@@ -87,7 +91,9 @@ export function configure(action, { home = homedir(), executable = realpathSync(
     : `Installed CLI statusline at ${script} (without agent skill). Display preferences are preserved. Restart agy.`;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// npx runs this through a symlink in node_modules/.bin, so compare real paths.
+const isEntry = () => { try { return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
+if (process.argv[1] && isEntry()) {
   try {
     const { action, withSkill } = parseArgs(process.argv.slice(2));
     console.log(action === 'help' ? USAGE : configure(action, { withSkill }));

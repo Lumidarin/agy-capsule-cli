@@ -7,3 +7,5 @@ cli/settings.json
 *.db-*
 *.jsonl
 .DS_Store
+.claude/settings.local.json
+cli/.cache/

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  COUNTDOWN_STYLES, DEFAULT_SETTINGS, defaultTextColor, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
+  COUNTDOWN_STYLES, DEFAULT_SETTINGS, THEME_SETTINGS, defaultTextColor, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
   normalizeSettings, parseLayoutSpec, validThreshold,
 } from './statusline.mjs';
 
@@ -82,6 +82,7 @@ export const USAGE = [
   '                                    quotaMark (emoji|zh|en: 🕔📅 / 伍周 / 5h wk),',
   '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
   '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
+  '                                    theme (auto|light|dark: follow AGY/OS, or force one),',
   '                                    alerts (context|cache|quota), show.<item> (on|off),',
   '                                    thresholds cacheAmber|cacheRed (minutes, 1-999),',
   '                                    contextAmber|contextRed (used %, 1-100),',
@@ -117,6 +118,7 @@ function computeDefaultsUsed(raw, effective) {
   if (Object.hasOwn(raw, 'textColor') && !TEXT_COLOR_MODES.includes(raw.textColor)) used.push('textColor');
   if (Object.hasOwn(raw, 'quotaMark') && !Object.hasOwn(QUOTA_MARKS, raw.quotaMark)) used.push('quotaMark');
   if (Object.hasOwn(raw, 'countdownStyle') && !COUNTDOWN_STYLES.includes(raw.countdownStyle)) used.push('countdownStyle');
+  if (Object.hasOwn(raw, 'theme') && !THEME_SETTINGS.includes(raw.theme)) used.push('theme');
   for (const key of ALERT_KEYS) {
     if (raw[key] !== effective[key]) used.push(key);
   }
@@ -141,7 +143,7 @@ function computeDefaultsUsed(raw, effective) {
   return used;
 }
 
-function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle) {
+function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme) {
   const next = { ...raw, mode, ...alerts };
   for (const legacy of ['compact', 'contextLabel', 'cacheLabel', 'quota5hLabel', 'quotaWeeklyLabel']) {
     delete next[legacy];
@@ -152,6 +154,8 @@ function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds,
   else delete next.quotaMark;
   if (countdownStyle !== DEFAULT_SETTINGS.countdownStyle) next.countdownStyle = countdownStyle;
   else delete next.countdownStyle;
+  if (theme !== DEFAULT_SETTINGS.theme) next.theme = theme;
+  else delete next.theme;
   const overrides = computeOverrides(mode, show);
   if (Object.keys(overrides).length && !layout) next.show = overrides;
   else delete next.show;
@@ -184,6 +188,7 @@ export function settingsCommand(args = [], directory = here) {
   let textColor = effective.textColor;
   let quotaMark = effective.quotaMark;
   let countdownStyle = effective.countdownStyle;
+  let theme = effective.theme;
   const alerts = { context: effective.context, cache: effective.cache, quota: effective.quota };
   let show = { ...effective.show };
   let layout = effective.layout ? effective.layout.map(r => ({ left: [...r.left], right: [...r.right] })) : null;
@@ -202,6 +207,7 @@ export function settingsCommand(args = [], directory = here) {
     textColor = DEFAULT_SETTINGS.textColor;
     quotaMark = DEFAULT_SETTINGS.quotaMark;
     countdownStyle = DEFAULT_SETTINGS.countdownStyle;
+    theme = DEFAULT_SETTINGS.theme;
     alerts.context = DEFAULT_SETTINGS.context;
     alerts.cache = DEFAULT_SETTINGS.cache;
     alerts.quota = DEFAULT_SETTINGS.quota;
@@ -251,6 +257,10 @@ export function settingsCommand(args = [], directory = here) {
         }[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`countdownStyle: choose ${COUNTDOWN_STYLES.join(', ')}`);
         countdownStyle = parsed;
+      } else if (lowerKey === 'theme') {
+        const parsed = { auto: 'auto', system: 'auto', light: 'light', day: 'light', dark: 'dark', night: 'dark' }[String(value || '').toLowerCase()];
+        if (!parsed) throw new Error(`theme: choose ${THEME_SETTINGS.join(', ')}`);
+        theme = parsed;
       } else if (ALERT_KEYS.includes(key)) {
         const allowed = key === 'context' ? ['text', 'off'] : ['text', 'dot', 'off'];
         if (!allowed.includes(value)) throw new Error(`${key}: choose ${allowed.join(', ')}`);
@@ -285,7 +295,7 @@ export function settingsCommand(args = [], directory = here) {
     throw new Error(`quotaRed (${thresholds.quotaRed}) must not be greater than quotaAmber (${thresholds.quotaAmber})`);
   }
 
-  const next = persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle);
+  const next = persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme);
   writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
   const saved = normalizeSettings(JSON.parse(readFileSync(path, 'utf8')));
   return {

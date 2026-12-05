@@ -26,32 +26,73 @@
   * { box-sizing: border-box; }
   body {
     margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
     background: var(--bg);
     color: var(--text);
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   }
-  .wrap { max-width: 1800px; margin: 0 auto; padding: 24px 20px 48px; }
+  .wrap {
+    flex: 1;
+    width: 100%;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Header, preview card and unified config card center together in the viewport.
+     Auto margins (instead of justify-content: center) fall back to top alignment
+     when the viewport is too short, so nothing gets clipped. */
+  .stage {
+    flex: none;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: auto;
+  }
 
   header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    width: var(--panel-w, auto);
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px 12px;
+    justify-content: space-between;
+    gap: 8px 16px;
     margin-bottom: 16px;
   }
   h1 { margin: 0; font-size: clamp(19px, 6vw, 23px); letter-spacing: -0.02em; }
-  .header-right { display: inline-flex; align-items: center; gap: 8px; }
-  .gh-link {
+  .header-right {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .icon-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .gh-link, .hdr-icon-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: var(--ctrl-h);
-    height: var(--ctrl-h);
-    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 7px;
     color: var(--muted);
+    cursor: pointer;
     transition: background .15s, color .15s;
   }
-  .gh-link:hover { background: var(--hover-wash); color: var(--text); }
+  .gh-link:hover, .hdr-icon-btn:hover { background: var(--hover-wash); color: var(--text); }
+  .hdr-icon-btn svg, .gh-link svg { width: 16px; height: 16px; display: block; }
 
   .pill-group {
     display: inline-flex;
@@ -81,28 +122,6 @@
     font-weight: 600;
   }
 
-  .preview-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 18px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
-    margin-bottom: 14px;
-  }
-  .preview-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .bar-group {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-  }
   .bar-sep { width: 1px; height: 16px; background: var(--border-strong); }
   .width-control {
     display: inline-flex;
@@ -115,22 +134,57 @@
   .width-control input { width: 80px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   .width-val { font-family: var(--mono); font-size: 12px; min-width: 26px; text-align: right; color: var(--text); }
 
-  .terminals { display: grid; gap: 10px; }
   .terminal {
-    border-radius: 10px;
-    padding: 14px 16px;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto 14px;
+    border-radius: var(--radius);
+    padding: 24px 18px 16px;
     border: 1px solid var(--border);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
     overflow-x: auto;
   }
-  .terminal.dark { background: #282c34; color: #f1f3f5; border-color: #3e4451; }
-  .terminal.light { background: #faf9f6; color: #161616; border-color: #dcd7ce; }
+  .terminal.dark {
+    background: #1e1f22;
+    color: #e7e9ec;
+    border-color: #3a3d42;
+    --agy-title: #7cb3ea;
+    --agy-muted: #9aa3ad;
+    --agy-rule: #5c626a;
+  }
+  .terminal.light {
+    background: #f7f6f2;
+    color: #1f2328;
+    border-color: #d9d4ca;
+    --agy-title: #2f6fae;
+    --agy-muted: #6b7280;
+    --agy-rule: #8b8f94;
+  }
   .terminal pre {
     margin: 0;
     font: 14.5px/1.75 var(--mono);
     white-space: pre;
   }
   .terminal span { transition: color .65s ease; }
-  .empty-hint { opacity: 0.45; font-style: italic; font-size: 13px; }
+
+  /* agy chrome above the configurable statusline */
+  .agy-screen { font: 14.5px/1.75 var(--mono); }
+  .agy-head { display: flex; align-items: flex-start; gap: 4ch; padding-left: 1ch; margin-bottom: 18px; overflow: hidden; }
+  .agy-head .agy-logo {
+    flex: none;
+    margin: 0 0 1.1em 0;
+    font: 14.5px/1 var(--mono);
+    transform: scaleY(1.22);
+    transform-origin: top left;
+    user-select: none;
+  }
+  .agy-info { min-width: 0; overflow: hidden; white-space: nowrap; line-height: 1.22; }
+  .agy-title { color: var(--agy-title); }
+  .agy-line { color: var(--agy-muted); }
+  .agy-rule { height: 1.5px; background: var(--agy-rule); }
+  .agy-input { padding: 5px 0; line-height: 1.5; white-space: pre; overflow: hidden; }
+  .agy-prompt { color: var(--agy-title); font-weight: 600; }
+  .agy-status { margin-top: 6px; }
 
   /* Light editor: visually identical to a light terminal at rest; reveals drop zones only while dragging */
   .editor-rows {
@@ -152,23 +206,28 @@
     display: inline-flex;
     align-items: baseline;
     flex-wrap: nowrap;
+    flex: none;
     gap: 1ch;
     min-height: 1.75em;
     min-width: 1ch;
     border-radius: 6px;
     transition: background .15s, outline-color .15s;
   }
+  .zone.left { flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .zone.right { justify-content: flex-end; }
-  body.is-dragging .terminal.light .zone {
+  body.is-dragging .terminal .zone {
     min-width: 6ch;
+    overflow: visible;
     outline: 1px dashed rgba(76, 98, 107, 0.36);
     outline-offset: 2px;
     background: rgba(76, 98, 107, 0.04);
   }
-  body.is-dragging .terminal.light .zone.drag-over {
+  body.is-dragging .terminal .zone.drag-over {
     outline-color: var(--accent);
     background: rgba(76, 98, 107, 0.11);
   }
+  body.is-dragging .terminal.dark .zone { outline-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.04); }
+  body.is-dragging .terminal.dark .zone.drag-over { outline-color: #8fb4c4; background: rgba(255, 255, 255, 0.12); }
 
   .blk {
     position: relative;
@@ -223,6 +282,8 @@
   .blk-caret svg { width: 13px; height: 13px; display: block; }
   .blk:hover .blk-caret, .blk.menu-open .blk-caret { display: inline-flex; }
   body.is-dragging .blk-caret { display: none !important; }
+  .terminal.dark .blk:hover, .terminal.dark .blk.menu-open { background: rgba(255, 255, 255, 0.12); }
+  .terminal.dark .blk-caret { background: rgba(255, 255, 255, 0.16); color: #cbd2da; }
 
   .variant-menu {
     position: absolute;
@@ -256,13 +317,20 @@
   .vm-item:hover { background: var(--hover-wash); }
   .vm-item.sel { background: var(--accent-soft); color: var(--accent-hover); }
   .vm-check { font-family: inherit; min-width: 1ch; }
+  .vm-sep { height: 1px; background: var(--border); margin: 4px 4px; }
+  .vm-settings { display: flex; flex-direction: column; gap: 7px; padding: 6px 8px 4px; }
+  .vm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+  .vm-label { font-weight: 600; white-space: nowrap; }
+  .vm-settings .pill-btn { height: 24px; padding: 0 8px; font-size: 11.5px; border-radius: 6px; }
+  .vm-settings .thresh-group { height: 24px; font-size: 12px; }
+  .vm-settings .thresh-group input { width: 2.8em; font-size: 12px; }
 
-  /* Bottom component pool */
+  /* Component pool */
   .pool-section {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-top: 12px;
+    padding: 10px 0;
   }
   .pool-head {
     flex: none;
@@ -273,7 +341,7 @@
   .pool-title {
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--muted);
+    color: var(--text);
   }
   .help {
     position: relative;
@@ -375,34 +443,17 @@
     padding: 0 4px;
   }
 
-  .lower-grid {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: stretch;
-    gap: 14px;
-  }
-  @media (max-width: 860px) {
-    .lower-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-  .styles-card { align-content: start; }
-  .styles-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px 18px;
-    display: grid;
-    grid-template-columns: max-content auto;
-    align-items: center;
-    gap: 6px 16px;
-  }
-  .styles-card .style-item { display: contents; }
   .style-item {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     font-size: 12.5px;
-    font-weight: 600;
     color: var(--muted);
+  }
+  .style-item > span:not(.help) {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
   }
 
   .thresh-group {
@@ -441,78 +492,90 @@
   .thresh-group input.invalid { border-bottom-color: rgb(208,42,48); }
   .thresh-group .unit { margin-left: 2px; }
 
-  .output-card {
+  .config-card {
+    width: var(--panel-w, auto);
+    max-width: 100%;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 16px 18px;
-    /* The settings card on the left sets the row height; this card never grows past it and scrolls inside. */
-    contain: size;
+    padding: 14px 18px 16px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
     display: flex;
     flex-direction: column;
-    min-height: 0;
   }
-  @media (max-width: 860px) {
-    .output-card { contain: none; }
+  .settings-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .output-section {
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
   }
   .output-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
   .code-wrap {
     position: relative;
-    background: #1f2329;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     border-radius: 9px;
     display: flex;
-    flex: 1;
-    min-height: 0;
+    align-items: center;
     overflow: hidden;
   }
   .output-box {
     flex: 1;
     min-width: 0;
     background: transparent;
-    color: #eef1f5;
-    padding: 13px 48px 13px 15px;
-    font: 13px/1.6 var(--mono);
-    white-space: pre-wrap;
-    word-break: break-all;
+    color: var(--text);
+    padding: 9px 44px 9px 13px;
+    font: 12.5px/1.4 var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     margin: 0;
-    overflow: auto;
   }
   .copy-icon-btn {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 32px;
-    height: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+    right: 6px;
+    width: 28px;
+    height: 28px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.06);
-    color: #cdd5df;
-    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 6px;
     cursor: pointer;
     transition: background .15s, color .15s, border-color .15s;
   }
   .copy-icon-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    border-color: rgba(255, 255, 255, 0.28);
+    background: #fff;
+    color: var(--text);
+    border-color: var(--border-strong);
   }
   .copy-icon-btn.copied {
-    background: rgba(46, 125, 82, 0.28);
-    border-color: rgba(74, 222, 128, 0.55);
-    color: #86efac;
+    background: rgba(46, 125, 82, 0.1);
+    border-color: rgba(46, 125, 82, 0.4);
+    color: var(--ok);
   }
   .import-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .import-panel[hidden] { display: none; }
-  .output-card.importing .code-wrap, .output-card.importing .output-hint { display: none; }
+  .output-section.importing .code-wrap, .output-section.importing .output-hint { display: none; }
   .import-panel textarea {
     width: 100%;
     flex: 1;
@@ -533,51 +596,63 @@
 </head>
 <body>
 <div class="wrap">
+  <div class="stage">
   <header>
     <h1>Capsule CLI Configurator</h1>
     <div class="header-right">
-      <a class="gh-link" href="https://github.com/Lumidarin/agy-capsule-cli" target="_blank" rel="noreferrer" title="GitHub" aria-label="GitHub">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
-      </a>
-      <div class="pill-group" role="group" aria-label="Language">
-        <button class="pill-btn active" data-lang="zh">中文</button>
-        <button class="pill-btn" data-lang="en">EN</button>
+      <div class="pill-group" role="group" aria-label="Demo" id="demo-group">
+        <button class="pill-btn active" data-demo="auto" data-i18n="demoAuto">自动</button>
+        <button class="pill-btn" data-demo="normal" data-i18n="demoNormal">正常</button>
+        <button class="pill-btn" data-demo="yellow" data-i18n="demoYellow">黄</button>
+        <button class="pill-btn" data-demo="red" data-i18n="demoRed">红</button>
+      </div>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <label class="width-control">
+        <span data-i18n="widthLabel">终端宽度</span>
+        <input id="width-slider" type="range" min="48" max="125" value="125">
+        <span class="width-val" id="width-val">125</span>
+      </label>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <div class="icon-group">
+        <button class="hdr-icon-btn" id="theme-toggle" type="button" title="切换深色预览" aria-label="切换深色预览"></button>
+        <button class="hdr-icon-btn" id="lang-toggle" type="button" title="Switch to English" aria-label="Switch to English">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+        </button>
+        <a class="gh-link" href="https://github.com/Lumidarin/agy-capsule-cli" target="_blank" rel="noreferrer" title="GitHub" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        </a>
       </div>
     </div>
   </header>
 
-  <section class="preview-card">
-    <div class="preview-bar">
-      <div class="bar-group">
+  <div class="terminal light" id="agy-preview"></div>
+
+  <section class="config-card">
+    <div class="settings-bar">
+      <div class="style-item">
+        <span data-i18n="presetLabel">预设</span>
+        <span class="help" tabindex="0" aria-describedby="preset-help">?<span class="help-tip" id="preset-help" role="tooltip" data-i18n-tip="presetTip"></span></span>
         <div class="pill-group" role="group" aria-label="Presets" id="preset-group">
           <button class="pill-btn active" data-preset="standard">Standard</button>
           <button class="pill-btn" data-preset="compact">Compact</button>
-          <button class="pill-btn" data-preset="pi">Pi-Agent</button>
-        </div>
-        <span class="bar-sep" aria-hidden="true"></span>
-        <div class="pill-group" role="group" aria-label="Rows" id="rows-group">
-          <button class="pill-btn" data-rows="1" data-i18n="rowSingle">单行</button>
-          <button class="pill-btn active" data-rows="2" data-i18n="rowDouble">双行</button>
-        </div>
-        <span class="bar-sep" aria-hidden="true"></span>
-        <label class="width-control">
-          <span data-i18n="widthLabel">终端宽度</span>
-          <input id="width-slider" type="range" min="48" max="120" value="120">
-          <span class="width-val" id="width-val">120</span>
-        </label>
-        <span class="bar-sep" aria-hidden="true"></span>
-        <div class="pill-group" role="group" aria-label="Demo" id="demo-group">
-          <button class="pill-btn active" data-demo="auto" data-i18n="demoAuto">自动</button>
-          <button class="pill-btn" data-demo="normal" data-i18n="demoNormal">正常</button>
-          <button class="pill-btn" data-demo="yellow" data-i18n="demoYellow">黄</button>
-          <button class="pill-btn" data-demo="red" data-i18n="demoRed">红</button>
+          <button class="pill-btn" data-preset="pi">Pi-Like</button>
         </div>
       </div>
-    </div>
-
-    <div class="terminals">
-      <div class="terminal dark" id="dark-preview"></div>
-      <div class="terminal light" id="light-editor"></div>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <div class="pill-group" role="group" aria-label="Rows" id="rows-group">
+        <button class="pill-btn active" data-rows="1" data-i18n="rowSingle">单行</button>
+        <button class="pill-btn" data-rows="2" data-i18n="rowDouble">双行</button>
+      </div>
+      <span class="bar-sep" aria-hidden="true"></span>
+      <div class="style-item">
+        <span data-i18n="textColorLabel">正文颜色</span>
+        <div class="pill-group" data-select="textColor">
+          <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
+          <button class="pill-btn" data-val="fixed" data-i18n="tcFixed" title="浅色固定黑、深色固定白，不被彩色主题染色">固定黑白</button>
+          <button class="pill-btn" data-val="muted" data-i18n="tcMuted" title="指标行正文也采用柔和灰，仅黄/红告警突出">柔和灰</button>
+          <button class="pill-btn" data-val="faint" data-i18n="tcFaint" title="整条底栏都用更浅的灰，和 pi 自带底栏一致（Pi-Agent 默认）">浅灰</button>
+        </div>
+      </div>
     </div>
 
     <div class="pool-section">
@@ -587,122 +662,42 @@
       </div>
       <div class="pool-drop" id="block-pool"></div>
     </div>
-  </section>
 
-  <div class="lower-grid">
-  <section class="styles-card">
-    <div class="style-item">
-      <span data-i18n="ctxAlert">上下文占用提醒</span>
-      <div class="pill-group" data-select="context">
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
-        <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
+    <div class="output-section">
+      <div class="output-head">
+        <div class="pill-group" id="output-tabs">
+          <button class="pill-btn active" data-tab="agent" data-i18n="tabAgent">发给 Agent</button>
+          <button class="pill-btn" data-tab="cli" data-i18n="tabCli">终端命令</button>
+          <button class="pill-btn" data-tab="json">settings.json</button>
+        </div>
+        <div class="pill-group">
+          <button class="pill-btn" id="import-btn" type="button" data-i18n="importBtn">导入 settings.json</button>
+          <button class="pill-btn" id="reset-btn" type="button" data-i18n="resetBtn">恢复默认</button>
+        </div>
+      </div>
+      <div class="import-panel" id="import-panel" hidden>
+        <textarea id="import-text" spellcheck="false" data-i18n-ph="importPh"></textarea>
+        <div class="import-actions">
+          <span class="import-error" id="import-error"></span>
+          <button class="pill-btn" id="import-cancel" type="button" data-i18n="importCancel">取消</button>
+          <button class="pill-btn" id="import-apply" type="button" data-i18n="importApply">应用</button>
+        </div>
+      </div>
+      <div class="code-wrap">
+        <pre class="output-box" id="output-box"></pre>
+        <button class="copy-icon-btn" id="copy-btn" type="button" aria-label="Copy" title="复制"></button>
       </div>
     </div>
-    <div class="style-item">
-      <span data-i18n="ctxThresh">上下文变色阈值</span>
-      <div class="thresh-group">
-        <span class="tag amber" data-i18n="amber">变黄</span>
-        <input type="number" inputmode="numeric" min="1" max="100" step="1" data-thresh="contextAmber" aria-label="contextAmber">
-        <span class="tag red" data-i18n="red">变红</span>
-        <input type="number" inputmode="numeric" min="1" max="100" step="1" data-thresh="contextRed" aria-label="contextRed">
-        <span class="unit">%</span>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="cacheAlert">缓存过期提醒</span>
-      <div class="pill-group" data-select="cache">
-        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点变色</button>
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
-        <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="cacheThresh">缓存变色阈值</span>
-      <div class="thresh-group">
-        <span class="tag amber" data-i18n="amber">变黄</span>
-        <input type="number" inputmode="numeric" min="1" max="999" step="1" data-thresh="cacheAmber" aria-label="cacheAmber">
-        <span class="tag red" data-i18n="red">变红</span>
-        <input type="number" inputmode="numeric" min="1" max="999" step="1" data-thresh="cacheRed" aria-label="cacheRed">
-        <span data-i18n="unitMin" class="unit">分钟</span>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="quotaAlert">额度提醒</span>
-      <div class="pill-group" data-select="quota">
-        <button class="pill-btn" data-val="dot" data-i18n="optDot">圆点变色</button>
-        <button class="pill-btn" data-val="text" data-i18n="optText">文字变色</button>
-        <button class="pill-btn" data-val="off" data-i18n="optOff">关闭</button>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="quotaThresh">额度变色阈值</span>
-      <div class="thresh-group">
-        <span class="tag amber" data-i18n="amber">变黄</span>
-        <input type="number" inputmode="numeric" min="0" max="100" step="1" data-thresh="quotaAmber" aria-label="quotaAmber">
-        <span class="tag red" data-i18n="red">变红</span>
-        <input type="number" inputmode="numeric" min="0" max="100" step="1" data-thresh="quotaRed" aria-label="quotaRed">
-        <span data-i18n="unitLeft" class="unit">% 剩余</span>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="quotaMarkLabel">额度标记</span>
-      <div class="pill-group" data-select="quotaMark">
-        <button class="pill-btn" data-val="emoji">🕔 📅</button>
-        <button class="pill-btn" data-val="zh">伍 周</button>
-        <button class="pill-btn" data-val="en">5h wk</button>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="countdownLabel">倒计时格式</span>
-      <div class="pill-group" data-select="countdownStyle">
-        <button class="pill-btn" data-val="tight">4h13m</button>
-        <button class="pill-btn" data-val="spaced">4h 13m</button>
-        <button class="pill-btn" data-val="zhTight">4时13分</button>
-        <button class="pill-btn" data-val="zhSpaced">4时 13分</button>
-      </div>
-    </div>
-    <div class="style-item">
-      <span data-i18n="textColorLabel">正文颜色</span>
-      <div class="pill-group" data-select="textColor">
-        <button class="pill-btn" data-val="inherit" data-i18n="tcInherit" title="跟随终端 / color scheme 正文色">跟随正文</button>
-        <button class="pill-btn" data-val="fixed" data-i18n="tcFixed" title="浅色固定黑、深色固定白，不被彩色主题染色">固定黑白</button>
-        <button class="pill-btn" data-val="muted" data-i18n="tcMuted" title="指标行正文也采用柔和灰，仅黄/红告警突出">柔和灰</button>
-        <button class="pill-btn" data-val="faint" data-i18n="tcFaint" title="整条底栏都用更浅的灰，和 pi 自带底栏一致（Pi-Agent 默认）">浅灰</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="output-card">
-    <div class="output-head">
-      <div class="pill-group" id="output-tabs">
-        <button class="pill-btn active" data-tab="agent" data-i18n="tabAgent">发给 Agent (/capsule-guide)</button>
-        <button class="pill-btn" data-tab="cli" data-i18n="tabCli">终端命令 (settings.mjs)</button>
-        <button class="pill-btn" data-tab="json">settings.json</button>
-      </div>
-      <div class="pill-group">
-        <button class="pill-btn" id="import-btn" type="button" data-i18n="importBtn">导入 settings.json</button>
-        <button class="pill-btn" id="reset-btn" type="button" data-i18n="resetBtn">恢复默认</button>
-      </div>
-    </div>
-    <div class="import-panel" id="import-panel" hidden>
-      <textarea id="import-text" spellcheck="false" data-i18n-ph="importPh"></textarea>
-      <div class="import-actions">
-        <span class="import-error" id="import-error"></span>
-        <button class="pill-btn" id="import-cancel" type="button" data-i18n="importCancel">取消</button>
-        <button class="pill-btn" id="import-apply" type="button" data-i18n="importApply">应用</button>
-      </div>
-    </div>
-    <div class="code-wrap">
-      <pre class="output-box" id="output-box"></pre>
-      <button class="copy-icon-btn" id="copy-btn" type="button" aria-label="Copy" title="复制"></button>
-    </div>
-    <p class="output-hint" id="output-hint"></p>
   </section>
   </div>
 </div>
 <div id="variant-menu" class="variant-menu" role="menu" hidden></div>
 
-<script>
+<script type="module">
+// The preview renders through the CLI's own render.mjs (docs/render.mjs is an
+// exact copy, checked by the tests), so what you see here is what agy shows.
+import * as R from './render.mjs';
+
 // Each group is one thing on the statusline; its variants are fixed runs of the
 // renderer's atomic block ids, so the exported layout format is unchanged.
 const W5 = ['quota5hIcon', 'quota5h', 'reset5h'];
@@ -718,71 +713,58 @@ const GROUPS = {
   cache:       { side: 'left',  row: 1, zh: '缓存命中', en: 'Cache Hit', variants: { full: ['cacheLabel', 'cache'], pct: ['cache'], compact: ['cacheCompact'] } },
   quotaGroup:  { side: 'right', row: 1, zh: '额度组名', en: 'Quota Group', variants: { _: ['quotaGroup'] } },
   quota5h:     { side: 'right', row: 1, zh: '5 小时额度', en: '5h Quota', variants: {
-    full: W5, iconPct: [W5[0], W5[1]], pctReset: [W5[1], W5[2]], pct: [W5[1]] } },
+    full: W5, pct: [W5[0], W5[1]] } },
   quotaWeekly: { side: 'right', row: 1, zh: '周额度', en: 'Weekly Quota', variants: {
-    full: WK, iconPct: [WK[0], WK[1]], pctReset: [WK[1], WK[2]], pct: [WK[1]] } },
+    full: WK, pct: [WK[0], WK[1]] } },
 };
 const GROUP_ORDER = Object.keys(GROUPS);
 const META_GROUPS = new Set(['shortcuts', 'model']);
 const QUOTA_GROUPS = new Set(['quotaGroup', 'quota5h', 'quotaWeekly']);
 const QUOTA_ATOMS = new Set(['quotaGroup', ...W5, ...WK]);
+const QUOTA_ICON_ATOMS = new Set(['quota5hIcon', 'quotaWeeklyIcon']);
 const CARET_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const FULL_OPTS = { withCountdown: true, withShortcuts: true, withQuotaGroup: true };
+const FULL_OPTS = R.FULL_OPTS;
+const EDITOR_SETTINGS = { context: 'context', cache: 'cache', quota5h: 'quota', quotaWeekly: 'quota' };
 const firstVariant = g => Object.keys(GROUPS[g].variants)[0];
 const hasVariants = g => Object.keys(GROUPS[g].variants).length > 1;
+const hasEditor = g => hasVariants(g) || Object.hasOwn(EDITOR_SETTINGS, g);
 const item = (g, v = firstVariant(g)) => ({ g, v });
-const atomsOf = it => GROUPS[it.g].variants[it.v] || [];
+const atomsOf = (it, quotaMark = state.quotaMark) => {
+  const atoms = GROUPS[it.g].variants[it.v] || [];
+  return quotaMark === 'none' ? atoms.filter(a => !QUOTA_ICON_ATOMS.has(a)) : atoms;
+};
 
 // Each preset has a 2-row and a 1-row layout; `native` is the row count the
 // statusline's own mode of that name renders without an explicit layout.
 const ROW_META = { left: [item('shortcuts')], right: [item('model')] };
 const PRESETS = {
   standard: {
-    alerts: { context: 'text', cache: 'dot', quota: 'dot' },
-    native: 2,
+    native: 0,
     layouts: {
-      2: [ROW_META, { left: [item('context'), item('cache')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly')] }],
-      1: [{ left: [item('context'), item('cache')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly'), item('model')] }],
+      2: [ROW_META, { left: [item('tokens'), item('cacheRead'), item('context', 'pctCap'), item('cache', 'compact')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly')] }],
+      1: [{ left: [item('tokens'), item('cacheRead'), item('context', 'pctCap'), item('cache', 'compact')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly'), item('model')] }],
     },
   },
   compact: {
-    alerts: { context: 'text', cache: 'dot', quota: 'dot' },
-    native: 2,
+    native: 0,
     layouts: {
-      2: [ROW_META, { left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly')] }],
-      1: [{ left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly'), item('model', 'name')] }],
+      2: [ROW_META, { left: [item('context', 'compact'), item('cache', 'compact')], right: [] }],
+      1: [{ left: [item('context', 'compact'), item('cache', 'compact')], right: [item('model')] }],
     },
   },
   pi: {
-    alerts: { context: 'text', cache: 'off', quota: 'off' },
-    native: 1,
+    native: 0,
     layouts: {
-      2: [ROW_META, { left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly')] }],
-      1: [{ left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly'), item('model')] }],
+      2: [ROW_META, { left: [item('tokens'), item('cacheRead'), item('context', 'compact'), item('cache', 'compact')], right: [item('quota5h'), item('quotaWeekly')] }],
+      1: [{ left: [item('tokens'), item('cacheRead'), item('context', 'compact'), item('cache', 'compact')], right: [item('quota5h'), item('quotaWeekly'), item('model')] }],
     },
   },
 };
 
-const PALETTES = {
-  light: { body: 'rgb(22,22,22)', muted: 'rgb(91,107,115)', faint: 'rgb(135,144,149)', neutral: 'rgb(138,144,151)', amber: 'rgb(152,97,0)', red: 'rgb(208,42,48)' },
-  dark: { body: 'rgb(241,243,245)', muted: 'rgb(185,195,208)', faint: 'rgb(150,158,168)', neutral: 'rgb(185,195,208)', amber: 'rgb(255,209,102)', red: 'rgb(255,133,133)' },
-};
-
-const DEFAULT_THRESHOLDS = { cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 };
-const THRESHOLD_LIMITS = { cacheAmber: [1, 999], cacheRed: [1, 999], contextAmber: [1, 100], contextRed: [1, 100], quotaAmber: [0, 100], quotaRed: [0, 100] };
-// Quota counts remaining %, so its red point sits at or below yellow.
-const quotaToneOf = pct => pct <= state.thresholds.quotaRed ? 'red' : pct <= state.thresholds.quotaAmber ? 'amber' : 'neutral';
-const THRESHOLD_KEYS = Object.keys(DEFAULT_THRESHOLDS);
-
-const QUOTA_MARKS = { emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] };
-
-const KNOWN_BUCKETS = {
-  'gemini-5h': ['Gemini', '5h'],
-  'gemini-weekly': ['Gemini', 'weekly'],
-  'gemini-argon-wtu-weekly': ['Argon', 'weekly'],
-  '3p-5h': ['Claude', '5h'],
-  '3p-weekly': ['Claude', 'weekly'],
-};
+// Same colors as the terminal, as CSS.
+const PALETTES = Object.fromEntries(Object.entries(R.PALETTES).map(([theme, tones]) =>
+  [theme, Object.fromEntries(Object.entries(tones).map(([tone, rgb]) => [tone, `rgb(${rgb.join(',')})`]))]));
+const { DEFAULT_THRESHOLDS, THRESHOLD_LIMITS, THRESHOLD_KEYS, QUOTA_MARKS, COUNTDOWN_STYLES, defaultTextColor, displayWidth } = R;
 
 const SCENARIOS = {
   normal: {
@@ -847,8 +829,11 @@ const SCENARIO_ORDER = ['normal', 'yellow', 'red'];
 
 const I18N = {
   zh: {
+    presetLabel: '预设',
+    presetTip: '仅切换组件布局，不影响提醒方式、阈值与样式设置。',
     rowSingle: '单行', rowDouble: '双行',
     widthLabel: '终端宽度',
+    themeToDark: '切换深色预览', themeToLight: '切换浅色预览', langSwitch: 'Switch to English',
     demoAuto: '自动', demoNormal: '正常', demoYellow: '黄', demoRed: '红',
     importBtn: '导入 settings.json', resetBtn: '恢复默认', importCancel: '取消', importApply: '应用',
     importPh: '粘贴 settings.json 的内容，或 settings.mjs show 的输出',
@@ -856,27 +841,29 @@ const I18N = {
     importBadBlock: '这个 layout 拼不回组件池里的组件，卡在：',
     poolTitle: '组件池',
     poolTip: [
-      ['加入', '点击组件池里的组件，或拖到浅色栏'],
-      ['移除', '双击浅色栏里的组件，或拖到组件池'],
+      ['加入', '双击组件池里的组件，或拖到状态栏'],
+      ['移除', '双击状态栏里的组件，或拖到组件池'],
       ['调整顺序', '拖拽组件'],
       ['调整样式', '点击组件'],
     ],
     variantTip: '调整样式',
     poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
     ctxAlert: '上下文占用提醒', cacheAlert: '缓存过期提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
-    optDot: '圆点变色', optText: '文字变色', optOff: '关闭',
+    optDot: '圆点变色', optText: '文字变色', optOff: '关闭', optNone: '无',
     tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', tcFaint: '浅灰', quotaMarkLabel: '额度标记', countdownLabel: '倒计时格式',
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
-    tabAgent: '发给 Agent (/capsule-guide)', tabCli: '终端命令 (settings.mjs)',
+    tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
     hintAgent: '直接粘贴到 Antigravity 对话中发送，已安装 /capsule-guide skill 的 Agent 会自动调用本地 helper 生效。',
     hintCli: '在 PowerShell / bash / zsh 中运行即可，无需消耗模型调用；下一次底栏刷新生效。',
     hintJson: '保存到 ~/.gemini/config/agy-capsule/cli/settings.json；下一次底栏刷新生效。',
-    emptyLine: '（当前行为空，可从下方组件池拖入）',
   },
   en: {
+    presetLabel: 'Presets',
+    presetTip: 'Only changes the block layout; alerts, thresholds, and styles stay unchanged.',
     rowSingle: 'Single Row', rowDouble: 'Two Rows',
     widthLabel: 'Width',
+    themeToDark: 'Switch to dark preview', themeToLight: 'Switch to light preview', langSwitch: '切换为中文',
     demoAuto: 'Auto', demoNormal: 'Normal', demoYellow: 'Amber', demoRed: 'Red',
     importBtn: 'Import settings.json', resetBtn: 'Reset', importCancel: 'Cancel', importApply: 'Apply',
     importPh: 'Paste settings.json, or the output of settings.mjs show',
@@ -884,318 +871,156 @@ const I18N = {
     importBadBlock: 'This layout does not map back to the block pool; stuck at: ',
     poolTitle: 'Block Pool',
     poolTip: [
-      ['Add', 'click a block in the pool, or drag it into the light bar'],
-      ['Remove', 'double-click a block in the light bar, or drag it to the pool'],
+      ['Add', 'double-click a block in the pool, or drag it into the statusline'],
+      ['Remove', 'double-click a block in the statusline, or drag it to the pool'],
       ['Reorder', 'drag a block'],
       ['Change style', 'click a block'],
     ],
     variantTip: 'Change style',
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
     ctxAlert: 'Ctx Usage Alert', cacheAlert: 'Cache Expiry Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
-    optDot: 'Dot ●', optText: 'Text', optOff: 'Off',
+    optDot: 'Dot ●', optText: 'Text', optOff: 'Off', optNone: 'None',
     tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', tcFaint: 'Faint Gray', quotaMarkLabel: 'Quota Marker', countdownLabel: 'Countdown',
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
-    tabAgent: 'Send to Agent (/capsule-guide)', tabCli: 'Terminal CLI (settings.mjs)',
+    tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
     hintAgent: 'Paste directly into Antigravity chat. With /capsule-guide installed, your agent applies it via the local helper.',
     hintCli: 'Run directly in PowerShell, bash, or zsh with zero model calls. Applies on the next statusline refresh.',
     hintJson: 'Save to ~/.gemini/config/agy-capsule/cli/settings.json. Applies on the next statusline refresh.',
-    emptyLine: '(Empty row — drag blocks from the pool below)',
   },
 };
 
-const defaultTextColor = mode => mode === 'pi' ? 'faint' : 'inherit';
 let lang = 'zh';
+let termTheme = 'light';
 let scenarioKey = 'normal';
 let demoMode = 'auto';
 let outputTab = 'agent';
-let termWidth = 120;
+let termWidth = 125;
 let dragData = null;
 
-const state = {
-  textColor: 'inherit',
-  quotaMark: 'emoji',
-  countdownStyle: 'tight',
-  context: 'text',
-  cache: 'dot',
-  quota: 'dot',
-  layout: structuredClone(PRESETS.standard.layouts[2]),
-  thresholds: { ...DEFAULT_THRESHOLDS },
-};
+const WEB_DEFAULT_THRESHOLDS = { ...DEFAULT_THRESHOLDS, cacheAmber: 3, cacheRed: 5 };
+function defaultWebState() {
+  return {
+    textColor: 'faint',
+    quotaMark: 'emoji',
+    countdownStyle: 'tight',
+    context: 'text',
+    cache: 'text',
+    quota: 'text',
+    layout: structuredClone(PRESETS.standard.layouts[1]),
+    thresholds: { ...WEB_DEFAULT_THRESHOLDS },
+  };
+}
+const state = defaultWebState();
 
 const esc = s => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-function charWidth(ch) {
-  const cp = ch.codePointAt(0);
-  if (cp > 0xffff) return 2;
-  if ((cp >= 0x2e80 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xff00 && cp <= 0xff60)) return 2;
-  return 1;
-}
-function displayWidth(text) { let w = 0; for (const ch of text) w += charWidth(ch); return w; }
-function clipText(text, budget) {
-  let out = '', used = 0;
-  for (const ch of text) { const w = charWidth(ch); if (used + w > budget) break; out += ch; used += w; }
-  return out;
-}
-function formatTokens(n) {
-  if (n < 1000) return String(Math.round(n));
-  return n < 999950 ? `${(n / 1000).toFixed(1)}K` : `${(n / 1000000).toFixed(1)}M`;
-}
-function formatCompactTokens(n) {
-  if (n < 1000) return String(Math.round(n));
-  if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
-  if (n < 999500) return `${Math.round(n / 1000)}k`;
-  return `${(n / 1000000).toFixed(1)}M`;
-}
-const COUNTDOWN_STYLES = ['tight', 'spaced', 'zhTight', 'zhSpaced'];
-const ZH_UNITS = { d: '天', h: '时', m: '分' };
-function resetText(bucket) {
-  const style = state.countdownStyle;
-  let out = rawResetText(bucket);
-  if (style.startsWith('zh')) out = out.replace(/(\d)([dhm])/g, (_, n, u) => n + ZH_UNITS[u]).replace('due', '到期');
-  return style === 'tight' || style === 'zhTight' ? out.replace(' ', '') : out;
-}
-function rawResetText(bucket) {
-  const seconds = bucket.reset_in_seconds;
-  if (seconds == null) return '';
-  if (seconds <= 0) return '(due)';
-  if (seconds < 60) return '(<1m)';
-  const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return `(${minutes}m)`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `(${hours}h ${minutes % 60}m)`;
-  return `(${Math.floor(hours / 24)}d ${hours % 24}h)`;
-}
-function shortModel(name) {
-  const stripped = name.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
-  return stripped || name;
-}
 function layoutItems() {
   return state.layout.flatMap(row => [...row.left, ...row.right]);
 }
 function usedAtomSet() { return new Set(layoutItems().flatMap(atomsOf)); }
 function usedGroupSet() { return new Set(layoutItems().map(it => it.g)); }
 function findItem(g) { return layoutItems().find(it => it.g === g) || null; }
-function quotaTone(payload) {
-  const used = usedAtomSet();
-  let shortTone = 'neutral';
-  for (const [id, bucket] of Object.entries(payload.quota || {})) {
-    const meta = KNOWN_BUCKETS[id];
-    if (!meta || meta[0] !== 'Gemini' || bucket.disabled) continue;
-    const kind = meta[1];
-    if (kind === '5h' && !used.has('quota5h') && !used.has('quota5hIcon') && !used.has('reset5h')) continue;
-    if (kind === 'weekly' && !used.has('quotaWeekly') && !used.has('quotaWeeklyIcon') && !used.has('resetWeekly')) continue;
-    const pct = Math.round(bucket.remaining_fraction * 100);
-    const tone = quotaToneOf(pct);
-    if (kind === 'weekly' && tone === 'red') return 'red';
-    if (kind === '5h') shortTone = tone;
-  }
-  return shortTone;
+// Demo clock: countdowns use reset_in_seconds, so the date itself never shows.
+const DEMO_NOW = Date.UTC(2026, 0, 1);
+const atomRow = row => ({ left: row.left.flatMap(it => atomsOf(it)), right: row.right.flatMap(it => atomsOf(it)) });
+
+function previewSettings() {
+  return {
+    textColor: state.textColor,
+    quotaMark: state.quotaMark === 'none' ? 'emoji' : state.quotaMark,
+    countdownStyle: state.countdownStyle,
+    context: state.context, cache: state.cache, quota: state.quota,
+    thresholds: state.thresholds,
+  };
 }
 
+// A scenario as a real payload, fed through the CLI renderer. Yellow/red demo
+// frames sit exactly on the configured thresholds.
 function scenarioData(sc, theme) {
   const t = state.thresholds;
   const p = structuredClone(sc.payload);
   if (scenarioKey === 'yellow') {
     p.quota['gemini-5h'].remaining_fraction = t.quotaAmber / 100;
     p.quota['gemini-weekly'].remaining_fraction = Math.max(t.quotaAmber - 6, t.quotaRed + 1, 0) / 100;
+    p.context_window.used_percentage = t.contextAmber;
   } else if (scenarioKey === 'red') {
     p.quota['gemini-weekly'].remaining_fraction = t.quotaRed / 100;
+    p.context_window.used_percentage = t.contextRed;
   }
-  const ctx = p.context_window;
-  const u = ctx.current_usage;
-  // Yellow/red demo frames sit exactly on the configured thresholds.
-  const pctNum = scenarioKey === 'yellow' ? t.contextAmber : scenarioKey === 'red' ? t.contextRed : ctx.used_percentage;
   const ageSec = scenarioKey === 'yellow' ? t.cacheAmber * 60 : scenarioKey === 'red' ? t.cacheRed * 60 : sc.ageSec;
-  const pct = `${pctNum.toFixed(1)}%`;
-  const capRaw = formatTokens(ctx.context_window_size);
-  const hit = `${(u.cache_read_input_tokens / (u.input_tokens + u.cache_read_input_tokens) * 100).toFixed(1)}%`;
-  const ctxTone = pctNum >= t.contextRed ? 'red' : pctNum >= t.contextAmber ? 'amber' : 'neutral';
-  const ctxColor = state.context === 'text' && ctxTone !== 'neutral' ? PALETTES[theme][ctxTone] : '';
-  const cacheTone = ageSec >= t.cacheRed * 60 ? 'red' : ageSec >= t.cacheAmber * 60 ? 'amber' : 'neutral';
-  const cacheTextColor = state.cache === 'text' && cacheTone !== 'neutral' ? PALETTES[theme][cacheTone] : '';
-  const cacheDotColor = PALETTES[theme][cacheTone];
-  const quotaDotColor = PALETTES[theme][quotaTone(p)];
-  const b5h = p.quota['gemini-5h'];
-  const bw = p.quota['gemini-weekly'];
-  const p5h = Math.round(b5h.remaining_fraction * 100);
-  const pw = Math.round(bw.remaining_fraction * 100);
-  const q5hTone = quotaToneOf(p5h);
-  const qwTone = quotaToneOf(pw);
-  const q5hColor = state.quota === 'text' && q5hTone !== 'neutral' ? PALETTES[theme][q5hTone] : '';
-  const qwColor = state.quota === 'text' && qwTone !== 'neutral' ? PALETTES[theme][qwTone] : '';
-  return {
-    p, pct, capRaw, hit, ctxColor, cacheTextColor, cacheDotColor, quotaDotColor,
-    q5hText: `${p5h}%`, q5hColor, r5h: resetText(b5h),
-    qwText: `${pw}%`, qwColor, rw: resetText(bw),
-    inText: `↑${formatCompactTokens(ctx.total_input_tokens)}`,
-    outText: `↓${formatCompactTokens(ctx.total_output_tokens)}`,
-    rText: `R${formatCompactTokens(sc.sessionCacheRead)}`,
-    modelFull: p.model.display_name,
-    modelShort: shortModel(p.model.display_name),
-    effort: p.model.effort,
-  };
+  const frame = R.prepareFrame(p, {
+    now: DEMO_NOW, lastResponseAtMs: DEMO_NOW - ageSec * 1000, sessionCacheReadTokens: sc.sessionCacheRead,
+    settings: previewSettings(), layout: state.layout.map(atomRow),
+  });
+  return { frame, theme };
 }
 
-function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShortcuts: true, withQuotaGroup: true }) {
-  const slot = (name, text, color) => `<span data-slot="${name}"${color ? ` style="color:${color}"` : ''}>${esc(text)}</span>`;
-  switch (id) {
-    case 'shortcuts':
-      if (!opts.withShortcuts) return null;
-      return { id, plain: '? for shortcuts', html: '? for shortcuts' };
-    case 'model':
-      return { id, plain: d.modelFull, html: esc(d.modelFull) };
-    case 'effort': {
-      const txt = prevId === 'model' ? `• ${d.effort}` : d.effort;
-      return { id, plain: txt, html: esc(txt) };
-    }
-    case 'tokensIn':
-      return { id, plain: d.inText, html: esc(d.inText) };
-    case 'tokensOut':
-      return { id, plain: d.outText, html: esc(d.outText) };
-    case 'cacheRead':
-      return { id, plain: d.rText, html: esc(d.rText) };
-    case 'contextLabel':
-      return { id, plain: 'Ctx', html: 'Ctx' };
-    case 'context':
-      return { id, plain: d.pct, html: slot('ctx', d.pct, d.ctxColor) };
-    case 'capacity':
-      return { id, plain: `(${d.capRaw})`, html: esc(`(${d.capRaw})`), attach: prevId === 'context' };
-    case 'contextCompact':
-      return { id, plain: `${d.pct}/${d.capRaw}`, html: `${slot('ctx', d.pct, d.ctxColor)}/${esc(d.capRaw)}` };
-    case 'cacheLabel':
-      return { id, plain: 'Cache', html: slot('cacheText', 'Cache', d.cacheTextColor) };
-    case 'cache':
-      return { id, plain: d.hit, html: slot('cacheText', d.hit, d.cacheTextColor) };
-    case 'cacheCompact':
-      return { id, plain: `CH${d.hit}`, html: slot('cacheText', `CH${d.hit}`, d.cacheTextColor) };
-    case 'quotaGroup':
-      if (!opts.withQuotaGroup) return null;
-      return { id, plain: 'Gemini', html: 'Gemini' };
-    case 'quota5hIcon':
-      return { id, plain: QUOTA_MARKS[state.quotaMark][0], html: esc(QUOTA_MARKS[state.quotaMark][0]) };
-    case 'quota5h':
-      return { id, plain: d.q5hText, html: slot('q5h', d.q5hText, d.q5hColor) };
-    case 'reset5h':
-      if (!opts.withCountdown) return null;
-      return { id, plain: d.r5h, html: esc(d.r5h), attach: prevId === 'quota5h' };
-    case 'quotaWeeklyIcon':
-      return { id, plain: QUOTA_MARKS[state.quotaMark][1], html: esc(QUOTA_MARKS[state.quotaMark][1]) };
-    case 'quotaWeekly':
-      return { id, plain: d.qwText, html: slot('qw', d.qwText, d.qwColor) };
-    case 'resetWeekly':
-      if (!opts.withCountdown) return null;
-      return { id, plain: d.rw, html: esc(d.rw), attach: prevId === 'quotaWeekly' };
-    default:
-      return null;
+const partStyle = (part, theme) => part.tone ? ` style="color:${PALETTES[theme][part.tone]}"` : '';
+function itemHtml(it, theme) {
+  if (it.id.startsWith('__')) {
+    return `<span class="alert-dot" data-atom="${it.id}" data-part="0"${partStyle(it.parts[0], theme)}>●</span>`;
   }
+  return it.parts.map((part, k) => `<span data-atom="${it.id}" data-part="${k}"${partStyle(part, theme)}>${esc(part.text)}</span>`).join('');
 }
+
+// Regroup the renderer's atoms into the editor's draggable blocks.
+function groupItems(items, ownerOf, theme) {
+  const groups = [];
+  for (const it of items) {
+    const owner = it.id.startsWith('__') ? null : ownerOf.get(it.id);
+    const last = groups.at(-1);
+    if (owner && last?.owner === owner) last.items.push(it);
+    else groups.push({ owner, g: owner ? owner.g : it.id, v: owner?.v, items: [it] });
+  }
+  return groups.map(gr => ({
+    g: gr.g, v: gr.v,
+    plain: R.joinItems(gr.items),
+    html: gr.items.map((it, i) => (i && !it.attach ? ' ' : '') + itemHtml(it, theme)).join(''),
+  }));
+}
+
+const ownerMap = groupList => new Map(groupList.flatMap(it => atomsOf(it).map(atom => [atom, it])));
 
 function renderGroup(it, d, opts = FULL_OPTS) {
-  const pieces = [];
-  let prev = null;
-  for (const id of atomsOf(it)) {
-    const piece = renderBlockPiece(id, prev, d, opts);
-    if (piece) { pieces.push(piece); prev = id; }
-  }
-  if (!pieces.length) return null;
-  // A countdown sits right against its percentage: "96%(2h 26m)".
-  const join = key => pieces.map((p, i) => (i && !p.attach ? ' ' : '') + p[key]).join('');
-  return { g: it.g, v: it.v, plain: join('plain'), html: join('html') };
+  const items = R.sideItems(d.frame, atomsOf(it), opts).filter(x => !x.id.startsWith('__'));
+  if (!items.length) return null;
+  return groupItems(items, ownerMap([it]), d.theme)[0];
 }
 
-function buildSideItems(groupItems, d, opts) {
-  const items = [];
-  for (const it of groupItems) {
-    const r = renderGroup(it, d, opts);
-    if (r) items.push(r);
-  }
-  if (state.cache === 'dot') {
-    const lastCache = items.findLastIndex(it => it.g === 'cache');
-    if (lastCache >= 0) {
-      items.splice(lastCache + 1, 0, {
-        g: '__cacheDot',
-        plain: '●',
-        html: `<span class="alert-dot" data-slot="cacheDot" style="color:${d.cacheDotColor}">●</span>`,
-      });
-    }
-  }
-  if (state.quota === 'dot') {
-    const firstQuota = items.findIndex(it => QUOTA_GROUPS.has(it.g));
-    if (firstQuota >= 0) {
-      items.splice(firstQuota, 0, {
-        g: '__quotaDot',
-        plain: '●',
-        html: `<span class="alert-dot" data-slot="quotaDot" style="color:${d.quotaDotColor}">●</span>`,
-      });
-    }
-  }
-  return items;
+function buildSideItems(groupList, d, opts) {
+  const atoms = groupList.flatMap(it => atomsOf(it));
+  return groupItems(R.sideItems(d.frame, atoms, opts), ownerMap(groupList), d.theme);
 }
 
-function renderDarkPreview() {
+const AGY_LOGO = [
+  '     <span style="color:#dbb131;">▄</span><span style="color:#f2922e;background-color:#f6912e;">▀</span><span style="color:#f07236;background-color:#f37337;">▀</span><span style="color:#f0583b;">▄</span>',
+  '    <span style="color:#9ec345;background-color:#86c64e;">▀</span><span style="color:#b5b43e;background-color:#75b45e;">▀</span><span style="color:#e2993d;background-color:#cc954d;">▀</span><span style="color:#f67a34;background-color:#ef7947;">▀</span><span style="color:#f86a35;background-color:#e16652;">▀</span><span style="color:#ef5442;background-color:#e14f59;">▀</span>',
+  '   <span style="color:#7cc251;background-color:#80c654;">▀</span><span style="color:#71c25c;background-color:#54b881;">▀</span><span style="color:#5ca98f;background-color:#4097de;">▀</span><span style="color:#5c91b3;">▀</span><span style="color:#8373b0;">▀</span><span style="color:#746fc3;background-color:#4a7ee4;">▀</span><span style="color:#995da8;background-color:#706ece;">▀</span><span style="color:#9c5b97;background-color:#8f64b4;">▀</span>',
+  '  <span style="color:#6dc694;">▄</span><span style="color:#61c37d;background-color:#62bad5;">▀</span><span style="color:#43aeab;background-color:#47a8dc;">▀</span>    <span style="color:#4a80ea;background-color:#3d89fb;">▀</span><span style="color:#6c73d8;background-color:#4a81f0;">▀</span><span style="color:#6579e1;">▄</span>',
+  ' <span style="color:#67b9f4;">▄</span><span style="color:#6bc7a3;background-color:#64b6f6;">▀</span><span style="color:#64b6f6;">▀</span>      <span style="color:#3886fb;">▀</span><span style="color:#4881f4;background-color:#3883f9;">▀</span><span style="color:#3d85fc;">▄</span>',
+].join('\n');
+
+function fitRowItems(row, d, width) {
+  const fitted = R.fitRow(d.frame, atomRow(row), width);
+  const owners = ownerMap([...row.left, ...row.right]);
+  return { left: groupItems(fitted.left, owners, d.theme), right: groupItems(fitted.right, owners, d.theme) };
+}
+
+function renderPreview() {
   const sc = SCENARIOS[scenarioKey];
-  const d = scenarioData(sc, 'dark');
+  const d = scenarioData(sc, termTheme);
   const width = Math.max(1, termWidth - 1);
-  const baseColor = { fixed: PALETTES.dark.body, muted: PALETTES.dark.muted, faint: PALETTES.dark.faint }[state.textColor] ?? null;
-
-  const rowsHtml = state.layout.map(row => {
-    const allItems = [...row.left, ...row.right];
-    const isPureMeta = state.layout.length > 1 && allItems.length > 0 && allItems.every(it => META_GROUPS.has(it.g));
-    let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true };
-    let leftItems = buildSideItems(row.left, d, opts);
-    let rightItems = buildSideItems(row.right, d, opts);
-    let lp = leftItems.map(i => i.plain).join(' ');
-    let rp = rightItems.map(i => i.plain).join(' ');
-    const fits = () => displayWidth(lp) + (lp && rp ? 2 : 0) + displayWidth(rp) <= width;
-
-    if (!fits()) { opts = { ...opts, withCountdown: false }; leftItems = buildSideItems(row.left, d, opts); rightItems = buildSideItems(row.right, d, opts); lp = leftItems.map(i => i.plain).join(' '); rp = rightItems.map(i => i.plain).join(' '); }
-    if (!fits()) { opts = { ...opts, withShortcuts: false }; leftItems = buildSideItems(row.left, d, opts); rightItems = buildSideItems(row.right, d, opts); lp = leftItems.map(i => i.plain).join(' '); rp = rightItems.map(i => i.plain).join(' '); }
-    if (!fits()) { opts = { ...opts, withQuotaGroup: false }; leftItems = buildSideItems(row.left, d, opts); rightItems = buildSideItems(row.right, d, opts); lp = leftItems.map(i => i.plain).join(' '); rp = rightItems.map(i => i.plain).join(' '); }
-
-    let leftInner = leftItems.map(i => `<span>${i.html}</span>`).join('');
-    let rightInner = rightItems.map(i => `<span>${i.html}</span>`).join('');
-    if (!fits()) {
-      let lw = displayWidth(lp);
-      let rw = displayWidth(rp);
-      if (rp) {
-        lp = clipText(lp, Math.max(0, width - rw - 1));
-        lw = displayWidth(lp);
-        leftInner = `<span>${esc(lp)}</span>`;
-        if (lw + (lw ? 1 : 0) + rw > width) {
-          rp = clipText(rp, Math.max(1, width - lw - (lw ? 1 : 0)));
-          rightInner = `<span>${esc(rp)}</span>`;
-        }
-      } else {
-        lp = clipText(lp, width);
-        leftInner = `<span>${esc(lp)}</span>`;
-      }
-    }
-    if (!lp && !rp) {
-      return `<div class="editor-row"><span class="empty-hint">${esc(I18N[lang].emptyLine)}</span></div>`;
-    }
-    // Faint paints the whole footer, the meta row included, like pi's own.
-    const rowStyle = (isPureMeta && state.textColor !== 'faint') || !baseColor ? '' : ` style="color:${baseColor}"`;
-    return `<div class="editor-row${isPureMeta ? ' is-meta-row' : ''}"${rowStyle}><div class="zone left">${leftInner}</div><div class="zone right">${rightInner}</div></div>`;
-  }).join('');
-
-  document.getElementById('dark-preview').innerHTML = `<div class="editor-rows" style="width:${width}ch">${rowsHtml}</div>`;
-}
-
-function renderLightEditor() {
-  const sc = SCENARIOS[scenarioKey];
-  const d = scenarioData(sc, 'light');
-  const width = Math.max(1, termWidth - 1);
-  const baseColor = { fixed: PALETTES.light.body, muted: PALETTES.light.muted, faint: PALETTES.light.faint }[state.textColor] ?? null;
-  const opts = FULL_OPTS;
+  const baseColor = { fixed: PALETTES[termTheme].body, muted: PALETTES[termTheme].muted, faint: PALETTES[termTheme].faint }[state.textColor] ?? null;
 
   const rowsHtml = state.layout.map((row, rowIdx) => {
     const allItems = [...row.left, ...row.right];
     const isPureMeta = state.layout.length > 1 && allItems.length > 0 && allItems.every(it => META_GROUPS.has(it.g));
+    const fitted = fitRowItems(row, d, width);
     const renderZone = side => {
-      const items = buildSideItems(row[side], d, opts);
+      const items = fitted[side];
       const inner = items.map(it => {
         if (it.g.startsWith('__')) return it.html;
-        const multi = hasVariants(it.g);
+        const multi = hasEditor(it.g);
         const caret = multi
           ? `<button type="button" class="blk-caret" data-caret="${it.g}" draggable="false" tabindex="-1" aria-label="${esc(I18N[lang].variantTip)}">${CARET_SVG}</button>`
           : '';
@@ -1208,9 +1033,38 @@ function renderLightEditor() {
     return `<div class="editor-row${isPureMeta ? ' is-meta-row' : ''}"${rowStyle}>${renderZone('left')}${renderZone('right')}</div>`;
   }).join('');
 
-  const el = document.getElementById('light-editor');
-  el.innerHTML = `<div class="editor-rows" style="width:${width}ch">${rowsHtml}</div>`;
+  const el = document.getElementById('agy-preview');
+  el.classList.toggle('dark', termTheme === 'dark');
+  el.classList.toggle('light', termTheme === 'light');
+  el.innerHTML = `<div class="agy-screen" style="width:${width}ch">
+    <div class="agy-head">
+      <pre class="agy-logo" aria-hidden="true">${AGY_LOGO}</pre>
+      <div class="agy-info">
+        <div class="agy-title">Antigravity CLI 1.5.24</div>
+        <div class="agy-line">Ryan Gosling (Google AI Pro)</div>
+        <div class="agy-line">~</div>
+      </div>
+    </div>
+    <div class="agy-rule"></div>
+    <div class="agy-input"><span class="agy-prompt">&gt;</span> Accept-edits mode: file edits auto-approved (shift+tab to cycle)</div>
+    <div class="agy-rule"></div>
+    <div class="agy-status"><div class="editor-rows">${rowsHtml}</div></div>
+  </div>`;
+  syncStageWidth();
   wireEditorDrag(el);
+}
+
+let isDraggingSlider = false;
+function syncStageWidth() {
+  if (isDraggingSlider) return;
+  const stage = document.querySelector('.stage');
+  const el = document.getElementById('agy-preview');
+  const screen = el?.querySelector('.agy-screen');
+  if (!stage || !el || !screen || !screen.offsetWidth) return;
+  const tcs = getComputedStyle(el);
+  const chrome = parseFloat(tcs.paddingLeft) + parseFloat(tcs.paddingRight) + parseFloat(tcs.borderLeftWidth) + parseFloat(tcs.borderRightWidth);
+  const target = Math.ceil(screen.offsetWidth + chrome);
+  stage.style.setProperty('--panel-w', `${target}px`);
 }
 
 const poolVariant = {};
@@ -1230,7 +1084,7 @@ function renderPool() {
     const v = poolVariant[g] || firstVariant(g);
     const sample = renderGroup({ g, v }, d)?.plain || g;
     const desc = GROUPS[g][lang];
-    const caret = hasVariants(g)
+    const caret = hasEditor(g)
       ? `<button type="button" class="chip-caret" data-caret="${g}" draggable="false" aria-label="${esc(I18N[lang].variantTip)}">${CARET_SVG}</button>`
       : '';
     return `<div class="pool-chip" draggable="true" data-pool-block="${g}" title="${esc(desc)}"><span class="chip-sample">${esc(sample)}</span><span class="chip-desc">${esc(desc)}</span>${caret}</div>`;
@@ -1255,17 +1109,21 @@ function renderPool() {
       requestAnimationFrame(() => document.body.classList.add('is-dragging'));
     });
     chip.addEventListener('dragend', finishDrag);
-    chip.addEventListener('click', e => {
+    chip.addEventListener('dblclick', e => {
       if (e.target.closest('[data-caret]')) return;
       const meta = GROUPS[g];
       const targetRow = state.layout.length === 1 ? 0 : Math.min(meta.row, state.layout.length - 1);
-      state.layout[targetRow][meta.side].push(current());
+      const arr = state.layout[targetRow][meta.side];
+      if (meta.side === 'right') arr.unshift(current());
+      else arr.push(current());
       syncUI();
     });
-    chip.querySelector('[data-caret]')?.addEventListener('click', e => {
-      e.stopPropagation();
-      openVariantMenu(chip, g, current().v, v => { poolVariant[g] = v; syncUI(); });
-    });
+    if (hasEditor(g)) {
+      chip.addEventListener('click', e => {
+        e.stopPropagation();
+        openVariantMenu(chip, g, current().v, v => { poolVariant[g] = v; syncUI(); });
+      });
+    }
   });
 }
 
@@ -1292,6 +1150,57 @@ function closeVariantMenu() {
   document.querySelectorAll('.menu-open').forEach(el => el.classList.remove('menu-open'));
 }
 
+function renderEditorSettingsHtml(g) {
+  const kind = EDITOR_SETTINGS[g];
+  if (!kind) return '';
+  const t = I18N[lang];
+  const pills = (key, opts) => `<div class="pill-group" data-select="${key}">${opts.map(([v, label]) =>
+    `<button type="button" class="pill-btn${state[key] === v ? ' active' : ''}" data-val="${v}">${esc(label)}</button>`
+  ).join('')}</div>`;
+  const thresh = (amberKey, redKey, unit) => {
+    const [min, max] = THRESHOLD_LIMITS[amberKey];
+    return `<div class="thresh-group">`
+      + `<span class="tag amber">${esc(t.amber)}</span>`
+      + `<input type="number" inputmode="numeric" min="${min}" max="${max}" step="1" data-thresh="${amberKey}" value="${state.thresholds[amberKey]}" aria-label="${amberKey}">`
+      + `<span class="tag red">${esc(t.red)}</span>`
+      + `<input type="number" inputmode="numeric" min="${min}" max="${max}" step="1" data-thresh="${redKey}" value="${state.thresholds[redKey]}" aria-label="${redKey}">`
+      + `<span class="unit">${esc(unit)}</span></div>`;
+  };
+  const rows = [];
+  if (kind === 'context') {
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.ctxAlert)}</span>${pills('context', [['text', t.optText], ['off', t.optOff]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.ctxThresh)}</span>${thresh('contextAmber', 'contextRed', '%')}</div>`);
+  } else if (kind === 'cache') {
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.cacheAlert)}</span>${pills('cache', [['dot', t.optDot], ['text', t.optText], ['off', t.optOff]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.cacheThresh)}</span>${thresh('cacheAmber', 'cacheRed', t.unitMin)}</div>`);
+  } else if (kind === 'quota') {
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaAlert)}</span>${pills('quota', [['dot', t.optDot], ['text', t.optText], ['off', t.optOff]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaThresh)}</span>${thresh('quotaAmber', 'quotaRed', t.unitLeft)}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['emoji', '🕔 📅'], ['zh', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.countdownLabel)}</span>${pills('countdownStyle', [['tight', '4h13m'], ['spaced', '4h 13m'], ['zhTight', '4时13分'], ['zhSpaced', '4时 13分']])}</div>`);
+  }
+  return `<div class="vm-settings">${rows.join('')}</div>`;
+}
+
+function wireMenuInputs(menu, g) {
+  menu.querySelectorAll('.pill-group[data-select]').forEach(group => {
+    const key = group.dataset.select;
+    group.querySelectorAll('button[data-val]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state[key] = btn.dataset.val;
+        group.querySelectorAll('button[data-val]').forEach(b => b.classList.toggle('active', b === btn));
+        const d = scenarioData(SCENARIOS[scenarioKey], 'light');
+        menu.querySelectorAll('[data-v]').forEach(vb => {
+          const span = vb.querySelector('span');
+          if (span) span.textContent = renderGroup({ g, v: vb.dataset.v }, d)?.plain || vb.dataset.v;
+        });
+        syncUI({ keepMenu: true });
+      });
+    });
+  });
+  menu.querySelectorAll('input[data-thresh]').forEach(input => wireThresholdInput(input, true));
+}
+
 function openVariantMenu(anchor, g, current, onPick) {
   const menu = document.getElementById('variant-menu');
   const sameOpen = !menu.hidden && menu.dataset.group === g;
@@ -1299,11 +1208,15 @@ function openVariantMenu(anchor, g, current, onPick) {
   if (sameOpen) return;
   const d = scenarioData(SCENARIOS[scenarioKey], 'light');
   menu.dataset.group = g;
-  menu.innerHTML = Object.keys(GROUPS[g].variants).map(v => {
-    const sample = renderGroup({ g, v }, d)?.plain || v;
-    const sel = v === current;
-    return `<button type="button" class="vm-item${sel ? ' sel' : ''}" data-v="${v}"><span>${esc(sample)}</span><span class="vm-check">${sel ? '✓' : ''}</span></button>`;
-  }).join('');
+  const variantsHtml = hasVariants(g)
+    ? Object.keys(GROUPS[g].variants).map(v => {
+        const sample = renderGroup({ g, v }, d)?.plain || v;
+        const sel = v === current;
+        return `<button type="button" class="vm-item${sel ? ' sel' : ''}" data-v="${v}"><span>${esc(sample)}</span><span class="vm-check">${sel ? '✓' : ''}</span></button>`;
+      }).join('')
+    : '';
+  const settingsHtml = renderEditorSettingsHtml(g);
+  menu.innerHTML = variantsHtml + (variantsHtml && settingsHtml ? '<div class="vm-sep"></div>' : '') + settingsHtml;
   menu.hidden = false;
   anchor.classList.add('menu-open');
   const r = anchor.getBoundingClientRect();
@@ -1314,6 +1227,7 @@ function openVariantMenu(anchor, g, current, onPick) {
     closeVariantMenu();
     if (btn.dataset.v !== current) onPick(btn.dataset.v);
   }));
+  wireMenuInputs(menu, g);
 }
 
 document.addEventListener('mousedown', e => {
@@ -1338,7 +1252,7 @@ function finishDrag() {
 // Animate blocks from where they were to where they are now (FLIP), so the
 // row visibly makes room instead of jumping.
 function withFlip(mutate) {
-  const els = [...document.querySelectorAll('#light-editor .blk[data-block], #light-editor .alert-dot')];
+  const els = [...document.querySelectorAll('#agy-preview .blk[data-block], #agy-preview .alert-dot')];
   const before = new Map(els.map(el => [el, el.getBoundingClientRect()]));
   mutate();
   for (const el of els) {
@@ -1475,20 +1389,27 @@ function wirePoolDrop() {
   });
 }
 
-function atomicLayout(layout) {
-  return layout.map(r => ({ left: r.left.flatMap(atomsOf), right: r.right.flatMap(atomsOf) }));
+function atomicLayout(layout, quotaMark = state.quotaMark) {
+  return layout.map(r => ({
+    left: r.left.flatMap(it => atomsOf(it, quotaMark)),
+    right: r.right.flatMap(it => atomsOf(it, quotaMark)),
+  }));
 }
 
-function layoutSpec(layout) {
-  return atomicLayout(layout).map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
+function layoutSpec(layout, quotaMark = state.quotaMark) {
+  return atomicLayout(layout, quotaMark).map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
 }
 
 // Which of the 6 preset layouts (3 presets x 1/2 rows) the current layout is, if any.
 function presetMatch() {
-  const cur = layoutSpec(state.layout);
+  const cur = layoutSpec(state.layout, 'emoji');
+  const actual = layoutSpec(state.layout);
   for (const name of Object.keys(PRESETS)) {
     for (const rows of [2, 1]) {
-      if (layoutSpec(PRESETS[name].layouts[rows]) === cur) return { name, rows, native: PRESETS[name].native === rows };
+      const presetSpec = layoutSpec(PRESETS[name].layouts[rows], 'emoji');
+      if (presetSpec === cur) {
+        return { name, rows, native: PRESETS[name].native === rows && actual === presetSpec };
+      }
     }
   }
   return null;
@@ -1496,16 +1417,15 @@ function presetMatch() {
 
 function matchingPreset() { return presetMatch()?.name ?? null; }
 
-function isExactDefault() {
-  const m = presetMatch();
-  return m?.name === 'standard' && m.native
-    && state.textColor === 'inherit'
+function isWebDefault() {
+  return layoutSpec(state.layout) === layoutSpec(PRESETS.standard.layouts[1], 'emoji')
+    && state.textColor === 'faint'
     && state.quotaMark === 'emoji'
     && state.countdownStyle === 'tight'
     && state.context === 'text'
-    && state.cache === 'dot'
-    && state.quota === 'dot'
-    && thresholdsAreDefault();
+    && state.cache === 'text'
+    && state.quota === 'text'
+    && THRESHOLD_KEYS.every(k => state.thresholds[k] === WEB_DEFAULT_THRESHOLDS[k]);
 }
 
 function thresholdsAreDefault() {
@@ -1513,14 +1433,13 @@ function thresholdsAreDefault() {
 }
 
 function buildHelperArgs() {
-  if (isExactDefault()) return 'reset';
   const m = presetMatch();
-  const modeName = m?.name || (state.layout.length === 1 ? 'pi' : 'standard');
+  const modeName = m?.native ? m.name : (state.layout.length === 1 ? 'pi' : 'standard');
   const args = [
     'set',
     'mode', modeName,
     'textColor', state.textColor,
-    'quotaMark', state.quotaMark,
+    'quotaMark', state.quotaMark === 'none' ? 'emoji' : state.quotaMark,
     'countdownStyle', state.countdownStyle,
     'context', state.context,
     'cache', state.cache,
@@ -1534,7 +1453,8 @@ function buildHelperArgs() {
 }
 
 function exportMode() {
-  return presetMatch()?.name || (state.layout.length === 1 ? 'pi' : 'standard');
+  const m = presetMatch();
+  return m?.native ? m.name : (state.layout.length === 1 ? 'pi' : 'standard');
 }
 
 function buildSettingsJson() {
@@ -1546,7 +1466,7 @@ function buildSettingsJson() {
     quota: state.quota,
   };
   if (state.textColor !== defaultTextColor(obj.mode)) obj.textColor = state.textColor;
-  if (state.quotaMark !== 'emoji') obj.quotaMark = state.quotaMark;
+  if (state.quotaMark !== 'emoji' && state.quotaMark !== 'none') obj.quotaMark = state.quotaMark;
   if (state.countdownStyle !== 'tight') obj.countdownStyle = state.countdownStyle;
   if (!thresholdsAreDefault()) {
     obj.thresholds = Object.fromEntries(THRESHOLD_KEYS
@@ -1574,7 +1494,14 @@ function regroupSide(atoms, seen) {
     let best = null;
     for (const g of GROUP_ORDER) {
       for (const [v, run] of Object.entries(GROUPS[g].variants)) {
-        if (run.every((a, k) => atoms[i + k] === a) && (!best || run.length > best.len)) best = { g, v, len: run.length };
+        const candidates = run.some(a => QUOTA_ICON_ATOMS.has(a))
+          ? [run, run.filter(a => !QUOTA_ICON_ATOMS.has(a))]
+          : [run];
+        for (const cand of candidates) {
+          if (cand.length && cand.every((a, k) => atoms[i + k] === a) && (!best || cand.length > best.len)) {
+            best = { g, v, len: cand.length };
+          }
+        }
       }
     }
     if (!best || seen.has(best.g)) throw new Error(atoms[i]);
@@ -1594,27 +1521,36 @@ function applySettingsObject(raw) {
   const src = raw && typeof raw === 'object' && raw.settings && typeof raw.settings === 'object' ? raw.settings : raw;
   if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('shape');
   const mode = IMPORT_MODES[src.mode] || (src.compact === true ? 'compact' : 'standard');
-  let layout;
+  let rawRows;
   if (Array.isArray(src.layout)) {
     if (src.layout.length < 1 || src.layout.length > 2) throw new Error('layout');
-    const rows = src.layout.map(r => {
+    rawRows = src.layout.map(r => {
       if (!r || !Array.isArray(r.left) || !Array.isArray(r.right)) throw new Error('layout');
       return { left: r.left.map(String), right: r.right.map(String) };
     });
-    layout = regroupLayout(rows);
   } else {
     // No explicit layout: the mode's own layout, minus any blocks `show` turns off.
-    const preset = PRESETS[mode];
-    const base = atomicLayout(preset.layouts[preset.native]);
+    const CLI_BASE_LAYOUTS = {
+      standard: [ROW_META, { left: [item('context'), item('cache')], right: [item('quotaGroup'), item('quota5h'), item('quotaWeekly')] }],
+      compact: [ROW_META, { left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly')] }],
+      pi: [{ left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly'), item('model')] }],
+    };
+    const base = atomicLayout(CLI_BASE_LAYOUTS[mode], 'emoji');
     const show = src.show && typeof src.show === 'object' ? src.show : {};
     const off = id => show[id] === false
       || (show.quota === false && QUOTA_ATOMS.has(id))
       || (show.reset === false && (id === 'reset5h' || id === 'resetWeekly'));
-    layout = regroupLayout(base.map(r => ({ left: r.left.filter(id => !off(id)), right: r.right.filter(id => !off(id)) })));
+    rawRows = base.map(r => ({ left: r.left.filter(id => !off(id)), right: r.right.filter(id => !off(id)) }));
   }
+  const layout = regroupLayout(rawRows);
+  const importedAtoms = new Set(rawRows.flatMap(r => [...r.left, ...r.right]));
+  const hasQuotaValue = importedAtoms.has('quota5h') || importedAtoms.has('quotaWeekly');
+  const hasQuotaIcon = importedAtoms.has('quota5hIcon') || importedAtoms.has('quotaWeeklyIcon');
   const next = {
     textColor: ['inherit', 'fixed', 'muted', 'faint'].includes(src.textColor) ? src.textColor : defaultTextColor(mode),
-    quotaMark: Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji',
+    quotaMark: hasQuotaValue && !hasQuotaIcon
+      ? 'none'
+      : (Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji'),
     countdownStyle: COUNTDOWN_STYLES.includes(src.countdownStyle) ? src.countdownStyle : 'tight',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',
     cache: ['text', 'dot', 'off'].includes(src.cache) ? src.cache : 'dot',
@@ -1640,7 +1576,7 @@ function applySettingsObject(raw) {
 const STORE_KEY = 'capsule-configurator';
 function persistState() {
   try {
-    if (isExactDefault()) {
+    if (isWebDefault()) {
       localStorage.removeItem(STORE_KEY);
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       return;
@@ -1667,21 +1603,36 @@ function restoreState() {
 function updateScenarioInPlace() {
   if (dragData) return;
   const sc = SCENARIOS[scenarioKey];
-  for (const [sel, theme] of [['#dark-preview', 'dark'], ['#light-editor', 'light']]) {
-    const el = document.querySelector(sel);
-    if (!el) continue;
-    const d = scenarioData(sc, theme);
-    el.querySelectorAll('[data-slot="ctx"]').forEach(n => { n.textContent = d.pct; n.style.color = d.ctxColor; });
-    el.querySelectorAll('[data-slot="cacheText"]').forEach(n => { n.style.color = d.cacheTextColor; });
-    el.querySelectorAll('[data-slot="cacheDot"]').forEach(n => { n.style.color = d.cacheDotColor; });
-    el.querySelectorAll('[data-slot="quotaDot"]').forEach(n => { n.style.color = d.quotaDotColor; });
-    el.querySelectorAll('[data-slot="q5h"]').forEach(n => { n.textContent = d.q5hText; n.style.color = d.q5hColor; });
-    el.querySelectorAll('[data-slot="qw"]').forEach(n => { n.textContent = d.qwText; n.style.color = d.qwColor; });
-  }
+  const el = document.getElementById('agy-preview');
+  if (!el) return;
+  const d = scenarioData(sc, termTheme);
+  const width = Math.max(1, termWidth - 1);
+  const items = new Map(state.layout.flatMap(row => {
+    const fitted = R.fitRow(d.frame, atomRow(row), width);
+    return [...fitted.left, ...fitted.right].map(it => [it.id, it]);
+  }));
+  el.querySelectorAll('[data-atom]').forEach(n => {
+    const part = items.get(n.dataset.atom)?.parts[Number(n.dataset.part)];
+    if (!part) return;
+    n.textContent = part.text;
+    n.style.color = part.tone ? PALETTES[termTheme][part.tone] : '';
+  });
 }
 
 const COPY_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 const CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+const SUN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+const MOON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+function syncThemeButton() {
+  const t = I18N[lang];
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  btn.innerHTML = termTheme === 'light' ? SUN_SVG : MOON_SVG;
+  const label = termTheme === 'light' ? t.themeToDark : t.themeToLight;
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+}
 
 function updateCopyButtonLabel(copied) {
   const t = I18N[lang];
@@ -1700,16 +1651,30 @@ function applyI18n() {
     if (t[key]) el.textContent = t[key];
   });
   document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t[el.dataset.i18nPh] || ''; });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const label = t[el.dataset.i18nTitle] || '';
+    el.title = label;
+    el.setAttribute('aria-label', label);
+  });
   // Tips lead with the action name so it is seen first.
   document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+    const val = t[el.dataset.i18nTip];
     const sep = lang === 'zh' ? '：' : ': ';
-    el.innerHTML = t[el.dataset.i18nTip].map(([what, how]) => `<div><b>${esc(what)}</b>${esc(sep + how)}</div>`).join('');
+    el.innerHTML = Array.isArray(val)
+      ? val.map(([what, how]) => `<div><b>${esc(what)}</b>${esc(sep + how)}</div>`).join('')
+      : esc(val || '');
   });
+  const langBtn = document.getElementById('lang-toggle');
+  if (langBtn) {
+    langBtn.title = t.langSwitch;
+    langBtn.setAttribute('aria-label', t.langSwitch);
+  }
+  syncThemeButton();
   updateCopyButtonLabel(false);
 }
 
-function syncUI() {
-  closeVariantMenu();
+function syncUI(opts = {}) {
+  if (!opts.keepMenu) closeVariantMenu();
   const preset = matchingPreset();
   document.querySelectorAll('#preset-group [data-preset]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.preset === preset);
@@ -1731,35 +1696,47 @@ function syncUI() {
     }
   });
 
-  renderDarkPreview();
-  renderLightEditor();
+  renderPreview();
   renderPool();
 
-  document.getElementById('output-box').textContent = currentOutputText();
-  const t = I18N[lang];
-  document.getElementById('output-hint').textContent = outputTab === 'agent' ? t.hintAgent : outputTab === 'cli' ? t.hintCli : t.hintJson;
+  if (opts.keepMenu) {
+    const menu = document.getElementById('variant-menu');
+    const g = menu?.dataset.group;
+    if (g) document.querySelector(`[data-block="${g}"], [data-pool-block="${g}"]`)?.classList.add('menu-open');
+  }
+
+  const outText = outputTab === 'json'
+    ? JSON.stringify(JSON.parse(buildSettingsJson()))
+    : currentOutputText();
+  document.getElementById('output-box').textContent = outText;
+  const langBtn = document.getElementById('lang-toggle');
+  if (langBtn) {
+    langBtn.title = I18N[lang].langSwitch;
+    langBtn.setAttribute('aria-label', I18N[lang].langSwitch);
+  }
+  syncThemeButton();
   updateCopyButtonLabel(false);
   persistState();
+  fitTerminalWidth();
 }
 
-document.querySelectorAll('[data-lang]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    lang = btn.dataset.lang;
-    document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('active', b === btn));
-    applyI18n();
-    syncUI();
-  });
+document.getElementById('lang-toggle').addEventListener('click', () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  applyI18n();
+  syncUI();
+});
+
+document.getElementById('theme-toggle').addEventListener('click', () => {
+  termTheme = termTheme === 'light' ? 'dark' : 'light';
+  syncThemeButton();
+  syncUI();
 });
 
 document.querySelectorAll('#preset-group [data-preset]').forEach(btn => {
   btn.addEventListener('click', () => {
     const p = PRESETS[btn.dataset.preset];
     if (!p) return;
-    if (state.textColor === defaultTextColor(exportMode())) state.textColor = defaultTextColor(btn.dataset.preset);
-    state.layout = structuredClone(p.layouts[state.layout.length] || p.layouts[p.native]);
-    state.context = p.alerts.context;
-    state.cache = p.alerts.cache;
-    state.quota = p.alerts.quota;
+    state.layout = structuredClone(p.layouts[state.layout.length] || p.layouts[1]);
     syncUI();
   });
 });
@@ -1792,7 +1769,19 @@ document.querySelectorAll('#rows-group [data-rows]').forEach(btn => {
   });
 });
 
-document.getElementById('width-slider').addEventListener('input', e => {
+const widthSlider = document.getElementById('width-slider');
+widthSlider.addEventListener('pointerdown', () => {
+  isDraggingSlider = true;
+});
+const endSliderDrag = () => {
+  if (!isDraggingSlider) return;
+  isDraggingSlider = false;
+  syncStageWidth();
+};
+window.addEventListener('pointerup', endSliderDrag);
+window.addEventListener('pointercancel', endSliderDrag);
+widthSlider.addEventListener('change', endSliderDrag);
+widthSlider.addEventListener('input', e => {
   termWidth = Number(e.target.value);
   document.getElementById('width-val').textContent = String(termWidth);
   syncUI();
@@ -1814,7 +1803,7 @@ function parseThreshold(key, raw) {
   return Number.isInteger(n) && n >= min && n <= max ? n : null;
 }
 
-document.querySelectorAll('input[data-thresh]').forEach(input => {
+function wireThresholdInput(input, keepMenu = false) {
   const key = input.dataset.thresh;
   const kind = key.replace(/(Amber|Red)$/, '');
   const isAmber = key.endsWith('Amber');
@@ -1824,7 +1813,7 @@ document.querySelectorAll('input[data-thresh]').forEach(input => {
     input.classList.toggle('invalid', n === null);
     if (n === null) return;
     state.thresholds[key] = n;
-    syncUI();
+    syncUI({ keepMenu });
   });
   // On commit, keep the pair in order (yellow before red) by moving the other value along.
   input.addEventListener('change', () => {
@@ -1840,9 +1829,11 @@ document.querySelectorAll('input[data-thresh]').forEach(input => {
     }
     input.classList.remove('invalid');
     input.blur();
-    syncUI();
+    syncUI({ keepMenu });
   });
-});
+}
+
+document.querySelectorAll('input[data-thresh]').forEach(input => wireThresholdInput(input));
 
 document.querySelectorAll('#output-tabs [data-tab]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -1869,7 +1860,7 @@ const importError = document.getElementById('import-error');
 function setImportMode(on) {
   importPanel.hidden = !on;
   importError.textContent = '';
-  document.querySelector('.output-card').classList.toggle('importing', on);
+  document.querySelector('.output-section').classList.toggle('importing', on);
   document.getElementById('import-btn').classList.toggle('active', on);
   document.querySelectorAll('#output-tabs [data-tab]').forEach(b => b.classList.toggle('active', !on && b.dataset.tab === outputTab));
   if (on) importText.focus();
@@ -1891,7 +1882,7 @@ document.getElementById('import-apply').addEventListener('click', () => {
   syncUI();
 });
 document.getElementById('reset-btn').addEventListener('click', () => {
-  applySettingsObject({});
+  Object.assign(state, defaultWebState());
   syncUI();
 });
 
@@ -1915,26 +1906,54 @@ document.getElementById('copy-btn').addEventListener('click', async () => {
 
 // The slider's max is however many columns fit in the preview at the current
 // page width; while the slider sits at max it keeps following the page.
+// Measured on the .terminals host because the terminal box itself now shrinks
+// to its content width.
 function fitColumns() {
-  const term = document.getElementById('dark-preview');
-  const cs = getComputedStyle(term);
-  const inner = term.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const term = document.getElementById('agy-preview');
+  const wrap = document.querySelector('.wrap');
+  const wcs = getComputedStyle(wrap);
+  const tcs = getComputedStyle(term);
+  const inner = wrap.clientWidth
+    - parseFloat(wcs.paddingLeft) - parseFloat(wcs.paddingRight)
+    - parseFloat(tcs.paddingLeft) - parseFloat(tcs.paddingRight)
+    - parseFloat(tcs.borderLeftWidth) - parseFloat(tcs.borderRightWidth);
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.font = getComputedStyle(term.querySelector('.editor-rows') || term).font;
   const ch = ctx.measureText('0'.repeat(100)).width / 100;
   return Math.max(48, Math.floor(inner / ch) + 1);
 }
 
+// Columns the current layout needs to render in full (countdown, shortcuts and
+// quota group included), plus the 1-column right margin the renderer leaves.
+function requiredColumns() {
+  const d = scenarioData(SCENARIOS[scenarioKey], 'dark');
+  let widest = 0;
+  for (const row of state.layout) {
+    const lp = buildSideItems(row.left, d, FULL_OPTS).map(i => i.plain).join(' ');
+    const rp = buildSideItems(row.right, d, FULL_OPTS).map(i => i.plain).join(' ');
+    widest = Math.max(widest, displayWidth(lp) + (lp && rp ? 2 : 0) + displayWidth(rp));
+  }
+  return widest + 1;
+}
+
+const MAX_TERM_WIDTH = 125;
+let fittingWidth = false;
 function fitTerminalWidth(force = false) {
+  if (fittingWidth) return;
   const slider = document.getElementById('width-slider');
   const atMax = termWidth >= Number(slider.max);
-  const cols = fitColumns();
+  const available = fitColumns();
+  // Normally cap at 125 columns; a layout that genuinely needs more widens it.
+  const cols = Math.min(available, Math.max(MAX_TERM_WIDTH, requiredColumns()));
   slider.max = String(cols);
   if (!force && !atMax && termWidth <= cols) return;
+  if (termWidth === cols) return;
+  fittingWidth = true;
   termWidth = cols;
   slider.value = String(cols);
   document.getElementById('width-val').textContent = String(cols);
   syncUI();
+  fittingWidth = false;
 }
 
 let fitFrame = 0;

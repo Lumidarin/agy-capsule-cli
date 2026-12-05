@@ -1,326 +1,99 @@
+// Node side of the statusline: stdin, local files and the system theme.
+// Rendering itself lives in render.mjs, which the web configurator shares.
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { CACHE_BLOCKS, effectiveLayout, fallbackStatusline, normalizeSettings, renderOutput } from './render.mjs';
 
-export const MODES = Object.freeze({
-  standard: Object.freeze({
-    contextLabel: true,
-    context: true,
-    capacity: true,
-    cacheLabel: true,
-    cache: true,
-    quotaGroup: true,
-    quota5hIcon: true,
-    quota5h: true,
-    reset5h: true,
-    quotaWeeklyIcon: true,
-    quotaWeekly: true,
-    resetWeekly: true,
-  }),
-  compact: Object.freeze({
-    contextLabel: false,
-    context: true,
-    capacity: true,
-    cacheLabel: false,
-    cache: false,
-    quotaGroup: false,
-    quota5hIcon: true,
-    quota5h: true,
-    reset5h: true,
-    quotaWeeklyIcon: true,
-    quotaWeekly: true,
-    resetWeekly: true,
-  }),
-  pi: Object.freeze({
-    contextLabel: false,
-    context: false,
-    capacity: false,
-    cacheLabel: false,
-    cache: false,
-    quotaGroup: false,
-    quota5hIcon: true,
-    quota5h: true,
-    reset5h: true,
-    quotaWeeklyIcon: true,
-    quotaWeekly: true,
-    resetWeekly: true,
-  }),
-});
+export * from './render.mjs';
 
-export const SHOW_KEYS = Object.freeze(Object.keys(MODES.standard));
-export const BLOCK_KEYS = Object.freeze([
-  'shortcuts',
-  'model',
-  'effort',
-  'tokensIn',
-  'tokensOut',
-  'cacheRead',
-  'contextLabel',
-  'context',
-  'capacity',
-  'contextCompact',
-  'cacheLabel',
-  'cache',
-  'cacheCompact',
-  'quotaGroup',
-  'quota5hIcon',
-  'quota5h',
-  'reset5h',
-  'quotaWeeklyIcon',
-  'quotaWeekly',
-  'resetWeekly',
-]);
-const BLOCK_SET = new Set(BLOCK_KEYS);
+// Small per-install cache so a refresh does not spawn processes or rescan
+// SQLite every time. Every read/write failure just means "no cache".
+export const CACHE_DIR = fileURLToPath(new URL('./.cache/', import.meta.url));
+export const THEME_TTL_MS = 30000;
+const CACHE_READ_KEEP = 20;
 
-export const LAYOUT_PRESETS = Object.freeze({
-  standard: Object.freeze([
-    Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) }),
-    Object.freeze({
-      left: Object.freeze(['contextLabel', 'context', 'capacity', 'cacheLabel', 'cache']),
-      right: Object.freeze(['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']),
-    }),
-  ]),
-  compact: Object.freeze([
-    Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) }),
-    Object.freeze({
-      left: Object.freeze(['context', 'capacity']),
-      right: Object.freeze(['quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']),
-    }),
-  ]),
-  pi: Object.freeze([
-    Object.freeze({
-      left: Object.freeze(['tokensIn', 'tokensOut', 'cacheRead', 'cacheCompact', 'contextCompact']),
-      right: Object.freeze(['quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly', 'model', 'effort']),
-    }),
-  ]),
-});
-
-export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'plain']);
-// Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
-export function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
-// Markers in front of the 5h and weekly quota: [5h, weekly].
-export const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
-// Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
-export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
-const ZH_UNITS = { d: '天', h: '时', m: '分' };
-
-export function formatCountdown(text, style = DEFAULT_SETTINGS.countdownStyle) {
-  let out = text;
-  if (style === 'zhTight' || style === 'zhSpaced') {
-    out = out.replace(/(\d)([dhm])/g, (_, n, u) => n + ZH_UNITS[u]).replace('due', '到期');
-  }
-  return style === 'tight' || style === 'zhTight' ? out.replace(' ', '') : out;
+function readCache(dir, name) {
+  if (!dir) return null;
+  try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); } catch { return null; }
 }
 
-// Cache thresholds are minutes since the last response; context thresholds are used %;
-// quota thresholds are remaining % (yellow at <= quotaAmber, red at <= quotaRed).
-export const DEFAULT_THRESHOLDS = Object.freeze({ cacheAmber: 3, cacheRed: 4, contextAmber: 75, contextRed: 90, quotaAmber: 25, quotaRed: 10 });
-export const THRESHOLD_LIMITS = Object.freeze({
-  cacheAmber: [1, 999], cacheRed: [1, 999], contextAmber: [1, 100], contextRed: [1, 100], quotaAmber: [0, 100], quotaRed: [0, 100],
-});
-export const THRESHOLD_KEYS = Object.freeze(Object.keys(DEFAULT_THRESHOLDS));
-
-export const DEFAULT_SETTINGS = Object.freeze({
-  mode: 'standard',
-  textColor: 'inherit',
-  quotaMark: 'emoji',
-  countdownStyle: 'tight',
-  context: 'text',
-  cache: 'dot',
-  quota: 'dot',
-  thresholds: DEFAULT_THRESHOLDS,
-  show: MODES.standard,
-});
-
-export function validThreshold(key, value) {
-  const [min, max] = THRESHOLD_LIMITS[key] || [];
-  return Number.isInteger(value) && value >= min && value <= max;
-}
-
-export function normalizeThresholds(value) {
-  const result = { ...DEFAULT_THRESHOLDS };
-  if (value && typeof value === 'object' && !Array.isArray(value)) {
-    for (const key of THRESHOLD_KEYS) if (validThreshold(key, value[key])) result[key] = value[key];
-  }
-  return result;
-}
-
-function cacheToneFor(age, t) {
-  if (age === null) return 'neutral';
-  return age >= t.cacheRed * 60000 ? 'red' : age >= t.cacheAmber * 60000 ? 'amber' : 'neutral';
-}
-
-function quotaToneFor(percent, t) {
-  if (percent === null) return 'neutral';
-  return percent <= t.quotaRed ? 'red' : percent <= t.quotaAmber ? 'amber' : 'neutral';
-}
-
-function contextToneFor(percentage, t) {
-  if (percentage === null) return 'neutral';
-  return percentage >= t.contextRed ? 'red' : percentage >= t.contextAmber ? 'amber' : 'neutral';
-}
-
-export const PALETTES = Object.freeze({
-  light: Object.freeze({ body: [22, 22, 22], muted: [91, 107, 115], faint: [135, 144, 149], neutral: [138, 144, 151], amber: [152, 97, 0], red: [208, 42, 48] }),
-  dark: Object.freeze({ body: [241, 243, 245], muted: [185, 195, 208], faint: [150, 158, 168], neutral: [185, 195, 208], amber: [255, 209, 102], red: [255, 133, 133] }),
-});
-
-export function readTheme({ home = homedir(), platform = process.platform, env = process.env,
-  queryWindows = () => execFileSync('reg.exe', ['query',
-    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'AppsUseLightTheme'],
-  { encoding: 'utf8', windowsHide: true, timeout: 500, stdio: ['ignore', 'pipe', 'ignore'] }) } = {}) {
+function writeCache(dir, name, data) {
+  if (!dir) return;
   try {
-    const config = JSON.parse(readFileSync(join(home, '.gemini', 'antigravity-cli', 'settings.json'), 'utf8').replace(/^\uFEFF/, ''));
-    const scheme = String(config.colorScheme || '').toLowerCase();
-    if (scheme.includes('light')) return 'light';
-    if (/dark|night/.test(scheme)) return 'dark';
-  } catch { /* Use the terminal/system theme when AGY has no explicit scheme. */ }
-  // Re-read on each host refresh so a long-running session follows day/night.
+    mkdirSync(dir, { recursive: true });
+    // Write then rename, so a parallel refresh never reads half a file.
+    const tmp = join(dir, `${name}.${process.pid}.tmp`);
+    writeFileSync(tmp, JSON.stringify(data));
+    renameSync(tmp, join(dir, name));
+  } catch { /* Another window may hold the file; the next refresh retries. */ }
+}
+
+const queryWindowsTheme = () => execFileSync('reg.exe', ['query',
+  'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'AppsUseLightTheme'],
+{ encoding: 'utf8', windowsHide: true, timeout: 500, stdio: ['ignore', 'pipe', 'ignore'] });
+
+// `defaults` prints "Dark" in dark mode and exits 1 (key absent) in light mode.
+function queryMacTheme() {
+  try {
+    const out = execFileSync('defaults', ['read', '-g', 'AppleInterfaceStyle'],
+      { encoding: 'utf8', timeout: 500, stdio: ['ignore', 'pipe', 'ignore'] });
+    return /dark/i.test(out) ? 'dark' : 'light';
+  } catch (error) {
+    return typeof error?.status === 'number' ? 'light' : null;
+  }
+}
+
+function systemTheme({ platform, queryWindows, queryMac }) {
   if (platform === 'win32') {
     try {
       const value = /AppsUseLightTheme\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(queryWindows());
       if (value) return parseInt(value[1], 16) === 0 ? 'dark' : 'light';
     } catch { /* Theme detection must not disable the statusline. */ }
+  } else if (platform === 'darwin') {
+    try { return queryMac(); } catch { /* fall through */ }
+  }
+  return null;
+}
+
+// Order: the user's own setting, AGY's colorScheme, the OS (cached briefly so a
+// long session still follows day/night), COLORFGBG, then dark, which most
+// terminals use.
+export function readTheme({ home = homedir(), platform = process.platform, env = process.env, setting = 'auto',
+  cacheDir = null, now = Date.now(), queryWindows = queryWindowsTheme, queryMac = queryMacTheme } = {}) {
+  if (setting === 'light' || setting === 'dark') return setting;
+  try {
+    const config = JSON.parse(readFileSync(join(home, '.gemini', 'antigravity-cli', 'settings.json'), 'utf8').replace(/^﻿/, ''));
+    const scheme = String(config.colorScheme || '').toLowerCase();
+    if (scheme.includes('light')) return 'light';
+    if (/dark|night/.test(scheme)) return 'dark';
+  } catch { /* Use the terminal/system theme when AGY has no explicit scheme. */ }
+  if (platform === 'win32' || platform === 'darwin') {
+    const cached = readCache(cacheDir, 'theme.json');
+    if (cached?.platform === platform && ['light', 'dark'].includes(cached.theme) && now - cached.at >= 0 && now - cached.at < THEME_TTL_MS) {
+      return cached.theme;
+    }
+    const theme = systemTheme({ platform, queryWindows, queryMac });
+    if (theme) {
+      writeCache(cacheDir, 'theme.json', { platform, theme, at: now });
+      return theme;
+    }
   }
   const background = Number(env.COLORFGBG?.split(';').at(-1));
   if (Number.isInteger(background) && background >= 0 && background <= 15) {
     return background === 7 || background >= 9 ? 'light' : 'dark';
   }
-  return 'light';
-}
-
-export function normalizeLayout(value) {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return null;
-  const seen = new Set();
-  const rows = [];
-  for (const row of value) {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
-    if (!Array.isArray(row.left) || !Array.isArray(row.right)) return null;
-    const cleanSide = arr => {
-      const out = [];
-      for (const item of arr) {
-        if (typeof item !== 'string' || !BLOCK_SET.has(item)) return null;
-        if (!seen.has(item)) {
-          seen.add(item);
-          out.push(item);
-        }
-      }
-      return out;
-    };
-    const left = cleanSide(row.left);
-    const right = cleanSide(row.right);
-    if (!left || !right) return null;
-    rows.push({ left, right });
-  }
-  return rows;
-}
-
-export function parseLayoutSpec(spec) {
-  if (typeof spec !== 'string') return null;
-  const trimmed = spec.trim();
-  if (!trimmed) return null;
-  const rowSpecs = trimmed.split(';');
-  if (rowSpecs.length < 1 || rowSpecs.length > 2) return null;
-  const parsed = [];
-  for (const rs of rowSpecs) {
-    const sides = rs.split('|');
-    if (sides.length !== 2) return null;
-    const parseSide = s => s.trim() ? s.split(',').map(x => x.trim()).filter(Boolean) : [];
-    parsed.push({ left: parseSide(sides[0]), right: parseSide(sides[1]) });
-  }
-  return normalizeLayout(parsed);
-}
-
-export function formatLayoutSpec(layout) {
-  if (!Array.isArray(layout) || !layout.length) return '';
-  return layout.map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
-}
-
-// Every mode renders through a layout: an explicit one, or a preset filtered by
-// the `show` flags. Standard and compact share the full standard layout and differ
-// only in their default flags, so `show` can also turn a block back on in compact.
-export function effectiveLayout(settings) {
-  const prefs = normalizeSettings(settings);
-  if (prefs.layout) return prefs.layout;
-  const keep = id => prefs.show[id] !== false;
-  const base = prefs.mode === 'pi' ? LAYOUT_PRESETS.pi : LAYOUT_PRESETS.standard;
-  return base.map(r => ({ left: r.left.filter(keep), right: r.right.filter(keep) }));
-}
-
-export function normalizeSettings(value) {
-  const mode = value?.mode && Object.hasOwn(MODES, value.mode)
-    ? value.mode
-    : value?.compact === true ? 'compact' : DEFAULT_SETTINGS.mode;
-  const show = { ...MODES[mode] };
-  // Backwards compatibility for legacy label/group keys.
-  if (value?.contextLabel === 'off') show.contextLabel = false;
-  if (value?.cacheLabel === 'off') show.cacheLabel = false;
-  if (value?.quota5hLabel === 'off') show.quota5hIcon = false;
-  if (value?.quotaWeeklyLabel === 'off') show.quotaWeeklyIcon = false;
-  if (value?.show && typeof value.show === 'object' && !Array.isArray(value.show)) {
-    if (typeof value.show.quota === 'boolean') {
-      for (const k of ['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']) {
-        show[k] = value.show.quota;
-      }
-    }
-    if (typeof value.show.reset === 'boolean') {
-      show.reset5h = value.show.reset;
-      show.resetWeekly = value.show.reset;
-    }
-    for (const key of SHOW_KEYS) {
-      if (typeof value.show[key] === 'boolean') show[key] = value.show[key];
-    }
-  }
-  const layout = value?.layout !== undefined && value?.layout !== null ? normalizeLayout(value.layout) : null;
-  const result = {
-    mode,
-    textColor: TEXT_COLOR_MODES.includes(value?.textColor) ? value.textColor : defaultTextColor(mode),
-    quotaMark: Object.hasOwn(QUOTA_MARKS, value?.quotaMark ?? '') ? value.quotaMark : DEFAULT_SETTINGS.quotaMark,
-    countdownStyle: COUNTDOWN_STYLES.includes(value?.countdownStyle) ? value.countdownStyle : DEFAULT_SETTINGS.countdownStyle,
-    context: DEFAULT_SETTINGS.context,
-    cache: DEFAULT_SETTINGS.cache,
-    quota: DEFAULT_SETTINGS.quota,
-    thresholds: normalizeThresholds(value?.thresholds),
-    show,
-  };
-  if (layout) result.layout = layout;
-  for (const key of ['context', 'cache', 'quota']) {
-    const allowed = key === 'context' ? ['text', 'off'] : ['text', 'dot', 'off'];
-    if (allowed.includes(value?.[key])) result[key] = value[key];
-  }
-  return result;
+  return 'dark';
 }
 
 export function readSettings(path = new URL('./settings.json', import.meta.url)) {
-  try { return normalizeSettings(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))); }
+  try { return normalizeSettings(JSON.parse(readFileSync(path, 'utf8').replace(/^﻿/, ''))); }
   catch { return normalizeSettings(null); }
 }
 
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
-// Payload labels are terminal text, never terminal control sequences.
-const label = value => String(value ?? '').replace(/[^\x20-\x7e]/g, '').trim();
-const knownBuckets = {
-  'gemini-5h': ['Gemini', '5h'],
-  'gemini-weekly': ['Gemini', 'weekly'],
-  'gemini-argon-wtu-weekly': ['Argon', 'weekly'],
-  '3p-5h': ['Claude', '5h'],
-  '3p-weekly': ['Claude', 'weekly'],
-};
-
-function charWidth(ch) {
-  const cp = ch.codePointAt(0);
-  if (cp > 0xffff) return 2;
-  if ((cp >= 0x2e80 && cp <= 0x9fff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xff00 && cp <= 0xff60)) return 2;
-  return 1;
-}
-
-export function displayWidth(text) {
-  let w = 0;
-  for (const ch of text) w += charWidth(ch);
-  return w;
-}
 
 // Read only the protobuf fields needed for the recorded response completion.
 function pbField(data, wanted) {
@@ -362,7 +135,60 @@ export function responseCompletedAt(metadata) {
   } catch { return null; }
 }
 
-export async function readConversationStats(payload, home = homedir(), { needLastResponseAt = true, needCacheRead = false } = {}) {
+function sumCacheRead(rows) {
+  let sum = 0;
+  let saw = false;
+  for (const r of rows) {
+    try {
+      const m1 = pbField(r.data, 1);
+      if (!Buffer.isBuffer(m1)) continue;
+      const usage = pbField(m1, 4);
+      if (!Buffer.isBuffer(usage)) continue;
+      const cached = number(pbField(usage, 5));
+      if (cached !== null) {
+        sum += cached;
+        saw = true;
+      }
+    } catch { /* ignore malformed row */ }
+  }
+  return { sum, saw };
+}
+
+// The session total grows by one row per model call, so remember the last sum
+// and only decode rows added since. Any sign that old rows changed (fewer rows,
+// a lower max rowid, or a new-row count that does not add up) means a full rescan.
+export function sessionCacheRead(db, id, cacheDir = null, now = Date.now()) {
+  const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gen_metadata'").get();
+  if (!hasTable) return null;
+  let entry;
+  try {
+    const stats = db.prepare('SELECT COUNT(*) AS count, MAX(rowid) AS maxRowid FROM gen_metadata').get();
+    const count = Number(stats.count);
+    const maxRowid = Number(stats.maxRowid ?? 0);
+    const cache = readCache(cacheDir, 'cache-read.json') || {};
+    const prev = cache[id];
+    if (prev && count >= prev.count && maxRowid >= prev.maxRowid) {
+      const rows = db.prepare('SELECT data FROM gen_metadata WHERE rowid > ?').all(prev.maxRowid);
+      if (rows.length === count - prev.count) {
+        const added = sumCacheRead(rows);
+        entry = { count, maxRowid, sum: prev.sum + added.sum, saw: prev.saw || added.saw };
+      }
+    }
+    entry ||= { count, maxRowid, ...sumCacheRead(db.prepare('SELECT data FROM gen_metadata').all()) };
+    if (cacheDir && (prev?.count !== entry.count || prev?.maxRowid !== entry.maxRowid)) {
+      // Keep only the most recently used conversations.
+      const next = Object.fromEntries(Object.entries({ ...cache, [id]: { ...entry, at: now } })
+        .sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, CACHE_READ_KEEP));
+      writeCache(cacheDir, 'cache-read.json', next);
+    }
+  } catch {
+    // e.g. a table without rowid: fall back to the plain full scan.
+    entry = sumCacheRead(db.prepare('SELECT data FROM gen_metadata').all());
+  }
+  return entry.saw ? entry.sum : null;
+}
+
+export async function readConversationStats(payload, home = homedir(), { needLastResponseAt = true, needCacheRead = false, cacheDir = null } = {}) {
   const id = payload?.conversation_id || payload?.session_id;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || '')) {
     return { lastResponseAtMs: null, sessionCacheReadTokens: null };
@@ -380,28 +206,7 @@ export async function readConversationStats(payload, home = homedir(), { needLas
       const row = db.prepare('SELECT metadata FROM steps WHERE step_type = 15 AND status = 3 ORDER BY idx DESC LIMIT 1').get();
       lastResponseAtMs = row ? responseCompletedAt(row.metadata) : null;
     }
-    if (needCacheRead) {
-      const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gen_metadata'").get();
-      if (hasTable) {
-        const rows = db.prepare('SELECT data FROM gen_metadata').all();
-        let sum = 0;
-        let sawAny = false;
-        for (const r of rows) {
-          try {
-            const m1 = pbField(r.data, 1);
-            if (!Buffer.isBuffer(m1)) continue;
-            const usage = pbField(m1, 4);
-            if (!Buffer.isBuffer(usage)) continue;
-            const cached = number(pbField(usage, 5));
-            if (cached !== null) {
-              sum += cached;
-              sawAny = true;
-            }
-          } catch { /* ignore malformed row */ }
-        }
-        if (sawAny) sessionCacheReadTokens = sum;
-      }
-    }
+    if (needCacheRead) sessionCacheReadTokens = sessionCacheRead(db, id.toLowerCase(), cacheDir);
   } catch { /* ignore sqlite read errors */ }
   finally { db?.close(); }
   return { lastResponseAtMs, sessionCacheReadTokens };
@@ -412,419 +217,6 @@ export async function readLastResponseAt(payload, home = homedir()) {
   return lastResponseAtMs;
 }
 
-export function cleanModelName(payload) {
-  return label(payload?.model?.display_name || payload?.model?.id || '--').replace(/\s*\((?:low|medium|high|xhigh|max)\)$/i, '');
-}
-
-export function shortModelName(payload) {
-  const full = cleanModelName(payload);
-  const stripped = full.replace(/^(?:Gemini\s+\d+(?:\.\d+)?|Gemini|Claude|OpenAI|GPT)\s+/i, '').trim();
-  return stripped || full;
-}
-
-// Row helpers kept for callers that want one part of the default two-row output.
-const MODEL_ROW = Object.freeze([Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) })]);
-
-export function renderModelLine(payload, color = false, theme = 'light', textColor = DEFAULT_SETTINGS.textColor) {
-  return renderLayoutRows(payload, { color, theme, settings: { textColor }, layout: MODEL_ROW })[0] ?? '';
-}
-
-export function renderStatusline(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
-  const rows = effectiveLayout(settings).filter(r => ![...r.left, ...r.right].every(id => META_BLOCKS.has(id)));
-  if (!rows.length) return '';
-  return renderLayoutRows(payload, { now, color, lastResponseAtMs, settings, theme, layout: rows }).join('\n');
-}
-
-export function formatTokens(value) {
-  const n = number(value);
-  if (n === null) return '--';
-  if (n < 1000) return String(Math.round(n));
-  return n < 999950 ? `${(n / 1000).toFixed(1)}K` : `${(n / 1000000).toFixed(1)}M`;
-}
-
-export function formatCompactTokens(value) {
-  const n = number(value);
-  if (n === null) return '--';
-  if (n < 1000) return String(Math.round(n));
-  if (n < 10000) return `${(n / 1000).toFixed(1)}k`;
-  if (n < 999500) return `${Math.round(n / 1000)}k`;
-  return `${(n / 1000000).toFixed(1)}M`;
-}
-
-export function resetText(bucket, now) {
-  const timestamp = typeof bucket.reset_time === 'string' ? Date.parse(bucket.reset_time) : NaN;
-  const seconds = Number.isFinite(timestamp) ? (timestamp - now) / 1000 : number(bucket.reset_in_seconds);
-  if (seconds === null) return '';
-  if (seconds <= 0) return ' (due)'; // No promise that a stale bucket has actually reset.
-  if (seconds < 60) return ' (<1m)';
-  const minutes = Math.ceil(seconds / 60);
-  if (minutes < 60) return ` (${minutes}m)`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return ` (${hours}h ${minutes % 60}m)`;
-  return ` (${Math.floor(hours / 24)}d ${hours % 24}h)`;
-}
-
-function currentGroup(model, quota) {
-  const name = `${model?.id || ''} ${model?.display_name || ''}`.toLowerCase();
-  if (/claude|sonnet|opus|haiku/.test(name)) return 'Claude';
-  if (name.includes('argon') && quota?.['gemini-argon-wtu-weekly']) return 'Argon';
-  if (/gemini|hydrogen|argon/.test(name)) return 'Gemini';
-  return null;
-}
-
-function quotaTone(payload, show = MODES.standard, t = DEFAULT_THRESHOLDS) {
-  const selected = currentGroup(payload.model, payload.quota);
-  let shortTone = 'neutral';
-  for (const [id, bucket] of Object.entries(payload.quota || {})) {
-    if (!bucket || bucket.disabled === true || knownBuckets[id]?.[0] !== selected) continue;
-    const kind = knownBuckets[id]?.[1];
-    if (kind === '5h' && !show.quota5h && !show.quota5hIcon && !show.reset5h) continue;
-    if (kind === 'weekly' && !show.quotaWeekly && !show.quotaWeeklyIcon && !show.resetWeekly) continue;
-    const fraction = number(bucket.remaining_fraction);
-    if (fraction === null) continue;
-    const percent = Math.round(fraction * 100);
-    const tone = quotaToneFor(percent, t);
-    if (kind === 'weekly' && tone === 'red') return 'red';
-    if (kind === '5h') shortTone = tone;
-  }
-  return shortTone;
-}
-
-// Keep the approved daylight amber; use brighter colors against dark backgrounds.
-function tint(text, tone, theme = 'light') {
-  const rgb = (PALETTES[theme] || PALETTES.light)[tone].join(';');
-  return `\x1b[38;2;${rgb}m${text}\x1b[0m`;
-}
-
-function paintBase(text, tone, theme = 'light') {
-  if (!text) return text;
-  const code = `\x1b[38;2;${(PALETTES[theme] || PALETTES.light)[tone].join(';')}m`;
-  return code + text.replaceAll('\x1b[0m', code) + '\x1b[0m';
-}
-
-function clipText(text, budget) {
-  let clipped = '';
-  let used = 0;
-  // Keep terminal text intact when the window is extremely narrow.
-  for (const char of text) {
-    const w = charWidth(char);
-    if (used + w > budget) break;
-    clipped += char;
-    used += w;
-  }
-  return clipped;
-}
-
-function fallbackStatusline(settings) {
-  const { show } = normalizeSettings(settings);
-  const ctxParts = [];
-  if (show.contextLabel) ctxParts.push('Ctx');
-  if (show.context) ctxParts.push('--');
-  if (show.capacity) ctxParts.push('(--)');
-  const cacheParts = [];
-  if (show.cacheLabel) cacheParts.push('Cache');
-  if (show.cache) cacheParts.push('--');
-  const parts = [ctxParts.join(' '), cacheParts.join(' ')].filter(Boolean);
-  if (!parts.length && (show.quota5h || show.quotaWeekly)) parts.push('--');
-  return parts.join('  ');
-}
-
-const META_BLOCKS = new Set(['shortcuts', 'model', 'effort']);
-const CACHE_BLOCKS = new Set(['cacheLabel', 'cache', 'cacheCompact']);
-const QUOTA_BLOCKS = new Set(['quotaGroup', 'quota5hIcon', 'quota5h', 'reset5h', 'quotaWeeklyIcon', 'quotaWeekly', 'resetWeekly']);
-
-function selectedQuotaBuckets(quota, model) {
-  const selected = currentGroup(model, quota);
-  const result = { selected, b5h: null, bWeekly: null };
-  if (!selected) return result;
-  for (const [id, bucket] of Object.entries(quota && typeof quota === 'object' ? quota : {})) {
-    if (!bucket || typeof bucket !== 'object' || bucket.disabled === true) continue;
-    const meta = knownBuckets[id];
-    if (!meta || meta[0] !== selected) continue;
-    if (meta[1] === '5h' && !result.b5h) result.b5h = bucket;
-    if (meta[1] === 'weekly' && !result.bWeekly) result.bWeekly = bucket;
-  }
-  return result;
-}
-
-function layoutShowFlags(layout) {
-  const flags = {};
-  for (const key of SHOW_KEYS) flags[key] = false;
-  for (const row of layout) {
-    for (const id of [...row.left, ...row.right]) {
-      if (Object.hasOwn(flags, id)) flags[id] = true;
-    }
-  }
-  return flags;
-}
-
-export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light', layout: layoutOverride = null } = {}) {
-  const prefs = normalizeSettings(settings);
-  const layout = layoutOverride || effectiveLayout(prefs);
-  const p = payload && typeof payload === 'object' ? payload : {};
-  // Leave the last column free so the line never triggers the terminal's auto-wrap.
-  const width = Math.max(1, Math.floor(number(p.terminal_width) || 80) - 1);
-  const context = p.context_window || {};
-  const percentage = number(context.used_percentage);
-  const size = number(context.context_window_size);
-  const pct = percentage === null ? '--' : `${percentage.toFixed(1)}%`;
-  const capRaw = size > 0 ? formatTokens(size) : '--';
-  const capStr = `(${capRaw})`;
-  const usage = context.current_usage;
-  let cacheHit = null;
-  if (usage) {
-    const input = number(usage.input_tokens);
-    const cached = number(usage.cache_read_input_tokens);
-    cacheHit = input !== null && cached !== null && input + cached > 0
-      ? `${(cached / (input + cached) * 100).toFixed(1)}%` : '--';
-  }
-  const dbCacheRead = number(sessionCacheReadTokens);
-  const turnCacheRead = number(usage?.cache_read_input_tokens);
-  const cacheReadVal = dbCacheRead !== null && turnCacheRead !== null
-    ? Math.max(dbCacheRead, turnCacheRead)
-    : dbCacheRead ?? turnCacheRead;
-  const totalIn = number(context.total_input_tokens);
-  const totalOut = number(context.total_output_tokens);
-  const { selected, b5h, bWeekly } = selectedQuotaBuckets(p.quota, p.model);
-  const allLayoutIds = layout.flatMap(r => [...r.left, ...r.right]);
-  const wantsWindow = allLayoutIds.some(id => id === 'contextCompact' || id === 'capacity');
-  const wantsQuota = allLayoutIds.some(id => QUOTA_BLOCKS.has(id));
-  const hasQuotaPayload = Boolean(p.quota && typeof p.quota === 'object' && Object.keys(p.quota).length > 0);
-  if (
-    p.agent_state === 'authenticating' ||
-    (wantsWindow && !size) ||
-    (wantsQuota && selected && !hasQuotaPayload)
-  ) {
-    return [];
-  }
-  const effortText = label(p.model?.effort);
-  const useColor = color && prefs.textColor !== 'plain';
-  const baseTone = { fixed: 'body', muted: 'muted', faint: 'faint' }[prefs.textColor] ?? null;
-  const age = number(lastResponseAtMs) !== null ? now - lastResponseAtMs : null;
-  const cacheTone = cacheToneFor(age, prefs.thresholds);
-  const ctxTone = contextToneFor(percentage, prefs.thresholds);
-  const qShow = layoutShowFlags(layout);
-  const qDotTone = quotaTone(p, qShow, prefs.thresholds);
-
-  const bucketPct = bucket => {
-    const fraction = number(bucket?.remaining_fraction);
-    if (fraction !== null) return { text: `${Math.round(fraction * 100)}%`, num: Math.round(fraction * 100) };
-    const amount = number(bucket?.remaining_amount);
-    if (amount !== null) return { text: `${formatTokens(amount)} units`, num: null };
-    return { text: '--', num: null };
-  };
-
-  const countdown = bucket => {
-    return formatCountdown(resetText(bucket, now).trim(), prefs.countdownStyle);
-  };
-
-  const renderBlock = (id, prevId, opts) => {
-    switch (id) {
-      case 'shortcuts': {
-        if (!opts.withShortcuts) return null;
-        const text = ['working', 'tool_use'].includes(p.agent_state) ? 'esc to cancel' : '? for shortcuts';
-        return { id, plain: text, colored: text };
-      }
-      case 'model': {
-        const text = cleanModelName(p);
-        return { id, plain: text, colored: text };
-      }
-      case 'effort': {
-        if (!effortText) return null;
-        const text = prevId === 'model' ? `• ${effortText}` : effortText;
-        return { id, plain: text, colored: text };
-      }
-      case 'tokensIn': {
-        if (!totalIn) return null;
-        const text = `↑${formatCompactTokens(totalIn)}`;
-        return { id, plain: text, colored: text };
-      }
-      case 'tokensOut': {
-        if (!totalOut) return null;
-        const text = `↓${formatCompactTokens(totalOut)}`;
-        return { id, plain: text, colored: text };
-      }
-      case 'cacheRead': {
-        if (cacheReadVal === null) return null;
-        if (cacheReadVal === 0 && !totalIn && !totalOut) return null;
-        const text = `R${formatCompactTokens(cacheReadVal)}`;
-        return { id, plain: text, colored: text };
-      }
-      case 'contextLabel': {
-        return { id, plain: 'Ctx', colored: 'Ctx' };
-      }
-      case 'context': {
-        const colored = useColor && prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
-        return { id, plain: pct, colored };
-      }
-      case 'capacity': {
-        if (!opts.withCapacity) return null;
-        // Capacity sits right against its percentage: "1.5%(1.0M)".
-        return { id, plain: capStr, colored: capStr, attach: prevId === 'context' };
-      }
-      case 'contextCompact': {
-        if (!size) return null;
-        const plain = `${pct}/${capRaw}`;
-        const pctColored = useColor && prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
-        return { id, plain, colored: `${pctColored}/${capRaw}` };
-      }
-      case 'cacheLabel': {
-        if (!opts.withCache || cacheHit === null) return null;
-        const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint('Cache', cacheTone, theme) : 'Cache';
-        return { id, plain: 'Cache', colored };
-      }
-      case 'cache': {
-        if (!opts.withCache || cacheHit === null) return null;
-        const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint(cacheHit, cacheTone, theme) : cacheHit;
-        return { id, plain: cacheHit, colored };
-      }
-      case 'cacheCompact': {
-        if (!opts.withCache || cacheHit === null || cacheHit === '--') return null;
-        const plain = `CH${cacheHit}`;
-        const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint(plain, cacheTone, theme) : plain;
-        return { id, plain, colored };
-      }
-      case 'quotaGroup': {
-        if (!opts.withQuotaGroup || !selected) return null;
-        return { id, plain: selected, colored: selected };
-      }
-      case 'quota5hIcon': {
-        if (!b5h) return null;
-        const mark = QUOTA_MARKS[prefs.quotaMark][0];
-        return { id, plain: mark, colored: mark };
-      }
-      case 'quota5h': {
-        if (!b5h) return null;
-        const { text, num } = bucketPct(b5h);
-        const tone = quotaToneFor(num, prefs.thresholds);
-        const colored = useColor && prefs.quota === 'text' && tone !== 'neutral' ? tint(text, tone, theme) : text;
-        return { id, plain: text, colored };
-      }
-      case 'reset5h': {
-        if (!opts.withCountdown || !b5h) return null;
-        const text = countdown(b5h);
-        return text ? { id, plain: text, colored: text, attach: prevId === 'quota5h' } : null;
-      }
-      case 'quotaWeeklyIcon': {
-        if (!bWeekly) return null;
-        const mark = QUOTA_MARKS[prefs.quotaMark][1];
-        return { id, plain: mark, colored: mark };
-      }
-      case 'quotaWeekly': {
-        if (!bWeekly) return null;
-        const { text, num } = bucketPct(bWeekly);
-        const tone = quotaToneFor(num, prefs.thresholds);
-        const colored = useColor && prefs.quota === 'text' && tone !== 'neutral' ? tint(text, tone, theme) : text;
-        return { id, plain: text, colored };
-      }
-      case 'resetWeekly': {
-        if (!opts.withCountdown || !bWeekly) return null;
-        const text = countdown(bWeekly);
-        return text ? { id, plain: text, colored: text, attach: prevId === 'quotaWeekly' } : null;
-      }
-      default:
-        return null;
-    }
-  };
-
-  const buildSide = (ids, opts) => {
-    const items = [];
-    let prevRenderedId = null;
-    for (const id of ids) {
-      const rendered = renderBlock(id, prevRenderedId, opts);
-      if (rendered) {
-        items.push(rendered);
-        prevRenderedId = id;
-      }
-    }
-    if (prefs.cache === 'dot') {
-      let lastCacheIdx = -1;
-      for (let i = 0; i < items.length; i++) if (CACHE_BLOCKS.has(items[i].id)) lastCacheIdx = i;
-      if (lastCacheIdx >= 0) {
-        items.splice(lastCacheIdx + 1, 0, {
-          id: '__cacheDot',
-          plain: '●',
-          colored: useColor ? tint('●', cacheTone, theme) : '●',
-        });
-      }
-    }
-    if (prefs.quota === 'dot') {
-      const firstQuotaIdx = items.findIndex(it => QUOTA_BLOCKS.has(it.id));
-      if (firstQuotaIdx >= 0) {
-        items.splice(firstQuotaIdx, 0, {
-          id: '__quotaDot',
-          plain: '●',
-          colored: useColor ? tint('●', qDotTone, theme) : '●',
-        });
-      }
-    }
-    const join = key => items.map((it, i) => (i && !it.attach ? ' ' : '') + it[key]).join('');
-    const plain = join('plain');
-    const colored = join('colored');
-    return { plain, colored };
-  };
-
-  const lines = [];
-  for (let rowIdx = 0; rowIdx < layout.length; rowIdx++) {
-    const row = layout[rowIdx];
-    const allIds = [...row.left, ...row.right];
-    const isPureMetaRow = allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
-    let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true, withCache: true, withCapacity: true };
-    let left = buildSide(row.left, opts);
-    let right = buildSide(row.right, opts);
-    const fits = () => displayWidth(left.plain) + (left.plain && right.plain ? 2 : 0) + displayWidth(right.plain) <= width;
-
-    // Drop whole optional pieces, least important first, before clipping anything.
-    for (const drop of ['withCountdown', 'withShortcuts', 'withCache', 'withCapacity', 'withQuotaGroup']) {
-      if (fits()) break;
-      opts = { ...opts, [drop]: false };
-      left = buildSide(row.left, opts);
-      right = buildSide(row.right, opts);
-    }
-
-    let leftText = useColor ? left.colored : left.plain;
-    let rightText = useColor ? right.colored : right.plain;
-    let leftW = displayWidth(left.plain);
-    let rightW = displayWidth(right.plain);
-
-    if (!fits()) {
-      if (right.plain) {
-        const clippedLeft = clipText(left.plain, Math.max(0, width - rightW - 1));
-        leftW = displayWidth(clippedLeft);
-        leftText = clippedLeft;
-        if (leftW + (leftW ? 1 : 0) + rightW > width) {
-          const budget = Math.max(1, width - leftW - (leftW ? 1 : 0));
-          rightText = clipText(right.plain, budget);
-          rightW = displayWidth(rightText);
-        }
-      } else {
-        leftText = clipText(left.plain, width);
-        leftW = displayWidth(leftText);
-      }
-    }
-
-    const padding = rightW > 0 ? ' '.repeat(Math.max(0, width - leftW - rightW)) : '';
-    if (useColor) {
-      if (isPureMetaRow) {
-        lines.push(tint(left.plain + padding + right.plain, prefs.textColor === 'faint' ? 'faint' : 'muted', theme));
-        continue;
-      }
-      if (baseTone) {
-        if (leftText) leftText = paintBase(leftText, baseTone, theme);
-        if (rightText) rightText = paintBase(rightText, baseTone, theme);
-      }
-    }
-    const line = leftText + padding + rightText;
-    if (line || lines.length === 0) lines.push(line);
-  }
-  return lines;
-}
-
-export function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
-  const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings, theme });
-  return rows.length ? rows.join('\n') + '\n' : '';
-}
-
 export async function main() {
   let input = '';
   for await (const chunk of process.stdin) input += chunk;
@@ -832,12 +224,12 @@ export async function main() {
   try {
     const payload = JSON.parse(input);
     const color = !('NO_COLOR' in process.env) && !process.argv.includes('--plain') && settings.textColor !== 'plain';
-    const theme = color ? readTheme() : 'light';
+    const theme = color ? readTheme({ setting: settings.theme, cacheDir: CACHE_DIR }) : 'light';
     const allBlocks = new Set(effectiveLayout(settings).flatMap(r => [...r.left, ...r.right]));
     const hasCacheBlock = [...CACHE_BLOCKS].some(id => allBlocks.has(id));
     const needLastResponseAt = hasCacheBlock && color && settings.cache !== 'off';
     const needCacheRead = allBlocks.has('cacheRead');
-    const { lastResponseAtMs, sessionCacheReadTokens } = await readConversationStats(payload, homedir(), { needLastResponseAt, needCacheRead });
+    const { lastResponseAtMs, sessionCacheReadTokens } = await readConversationStats(payload, homedir(), { needLastResponseAt, needCacheRead, cacheDir: CACHE_DIR });
     process.stdout.write(renderOutput(payload, { color, lastResponseAtMs, sessionCacheReadTokens, settings, theme }));
   } catch {
     // A missing or malformed update should not disable the CLI's statusline.
