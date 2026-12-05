@@ -5,9 +5,9 @@ description: View or change the AGY CLI Capsule statusline's layout mode, per-it
 
 <!-- agy-capsule-cli: managed skill -->
 
-# Capsule CLI Guide & Settings
+# agy-capsule-cli Guide & Settings
 
-This skill configures the standalone Capsule CLI statusline, not the desktop app. Reply in the user's language. Do not change project files, documentation or AGY's main settings.
+This skill configures the standalone agy-capsule-cli statusline, not the desktop app. Reply in the user's language. Do not change project files, documentation or AGY's main settings.
 
 ## Find the installed helper
 
@@ -15,7 +15,7 @@ Use the current environment's user home (Node `os.homedir()`). The helper is:
 
 `<home>/.gemini/config/agy-capsule/cli/settings.mjs`
 
-Resolve an absolute path and quote it for the current shell. Do not assume a username, repository location or working directory. On Windows, PowerShell's `$HOME` is suitable; on macOS/Linux/WSL use the native home. WSL and Windows are separate installations: do not silently edit the other environment's settings. If the helper is missing, say the standalone Capsule CLI needs to be installed or updated; do not install it automatically.
+Resolve an absolute path and quote it for the current shell. Do not assume a username, repository location or working directory. On Windows, PowerShell's `$HOME` is suitable; on macOS/Linux/WSL use the native home. WSL and Windows are separate installations: do not silently edit the other environment's settings. If the helper is missing, say the standalone agy-capsule-cli needs to be installed or updated; do not install it automatically.
 
 ## View or change
 

@@ -74,7 +74,7 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
-          ARGS=("$TAG" "dist/agy-capsule-cli-${TAG}.zip" --title "Capsule CLI ${TAG}")
+          ARGS=("$TAG" "dist/agy-capsule-cli-${TAG}.zip" --title "agy-capsule-cli ${TAG}")
           if [[ -s dist/notes.md ]]; then ARGS+=(--notes-file dist/notes.md); else ARGS+=(--generate-notes); fi
           if [[ "$PRERELEASE" == "true" ]]; then
             ARGS+=(--prerelease)

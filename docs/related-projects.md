@@ -47,7 +47,7 @@ Capsule 当前保留的是已经按用户反馈调整过的固定布局和提醒
 
 ## 我们这版的实际边界
 
-| 项目 | Capsule CLI 当前结果 |
+| 项目 | agy-capsule-cli 当前结果 |
 | --- | --- |
 | 已验证 | Windows / AGY 1.5.10；22 项本地测试 |
 | 配置 | `/capsule` 经过 agent；直接 settings helper 不经过模型；暂无 native TUI |

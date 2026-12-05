@@ -6,7 +6,7 @@
 
 ## 中文
 
-本指南包含安装、更新、卸载与排查 **Capsule CLI (`agy-capsule-cli`)** 的全部步骤。
+本指南包含安装、更新、卸载与排查 **agy-capsule-cli** 的全部步骤。
 
 > **想让 AI 代装？** 在 Antigravity (`agy`) 里新开一个对话，把这句话发给它：
 >
@@ -95,7 +95,7 @@ node cli/install.mjs --no-skill
 
 ## English
 
-This guide covers installing, updating, uninstalling, and troubleshooting **Capsule CLI (`agy-capsule-cli`)**.
+This guide covers installing, updating, uninstalling, and troubleshooting **agy-capsule-cli**.
 
 > **Prefer AI-assisted installation?** Start a new Antigravity (`agy`) chat and send:
 >

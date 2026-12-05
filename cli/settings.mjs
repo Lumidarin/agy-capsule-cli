@@ -170,7 +170,7 @@ function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds,
 export function settingsCommand(args = [], directory = here) {
   const [action = 'show', ...rest] = args;
   if (['help', '--help', '-h'].includes(action)) return { usage: USAGE };
-  if (!existsSync(join(directory, 'statusline.mjs'))) throw new Error('Capsule CLI is not installed here.');
+  if (!existsSync(join(directory, 'statusline.mjs'))) throw new Error('agy-capsule-cli is not installed here.');
   const path = join(directory, 'settings.json');
   const raw = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')) : {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('settings.json must contain a JSON object.');

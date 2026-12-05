@@ -29,7 +29,7 @@ const body = ['light', 'dark'].map(theme => {
   return `<section class="${theme}"><pre>${htmlAnsi(renderModelLine(p, true, theme))}\n${htmlAnsi(renderStatusline(p, opts))}</pre></section>`;
 }).join('\n');
 
-const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Capsule CLI preview</title>
+const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>agy-capsule-cli preview</title>
 <style>
   html,body{background:transparent;margin:0}
   body{padding:8px}

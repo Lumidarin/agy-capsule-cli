@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Capsule CLI · Interactive Configurator</title>
+<title>agy-capsule-cli · Interactive Configurator</title>
 <style>
   :root {
     --bg: #efece6;
@@ -600,7 +600,7 @@
 <div class="wrap">
   <div class="stage">
   <header>
-    <h1>Capsule CLI Configurator</h1>
+    <h1>agy-capsule-cli</h1>
     <div class="header-right">
       <div class="pill-group" role="group" aria-label="Demo" id="demo-group">
         <button class="pill-btn active" data-demo="auto" data-i18n="demoAuto">自动</button>
@@ -862,9 +862,10 @@ const I18N = {
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
+    agentInstallNote: '（如果你没有安装 agy-capsule-cli，请先问我要不要按 https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md 安装。）',
     outputTip: [
-      ['发给 Agent', '复制后发到 agy 对话里，Agent 会用 /capsule-guide skill 改好设置。如果 Agent 说找不到这个 skill：在 agy-capsule-cli 目录运行 node cli/install.mjs（默认会一起装上），再在 agy 里输入 /skills reload。还没装过 Capsule CLI，就先把这句发给 Agent：请按 https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md 帮我安装 agy-capsule-cli。'],
-      ['终端命令', '在 PowerShell / bash / zsh 里直接运行，不经过模型、不花额度，下次底栏刷新就生效。需要先装好 Capsule CLI。'],
+      ['发给 Agent', '复制后发到 agy 对话里，Agent 会帮你改好设置。还没装本插件的话，Agent 会先问你要不要安装。'],
+      ['终端命令', '在命令行里直接运行，节省 token，下次底栏刷新就生效。需要先装好 agy-capsule-cli。'],
       ['settings.json', '完整的设置文件。手动保存到 ~/.gemini/config/agy-capsule/cli/settings.json，下次底栏刷新生效。'],
     ],
   },
@@ -894,9 +895,10 @@ const I18N = {
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
+    agentInstallNote: "(If agy-capsule-cli is not installed, first ask me whether to install it following https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md.)",
     outputTip: [
-      ['Send to Agent', 'Paste into agy chat; the agent applies it with the /capsule-guide skill. If the agent cannot find that skill, run node cli/install.mjs in your agy-capsule-cli folder (it installs the skill by default), then type /skills reload in agy. If Capsule CLI is not installed yet, first send the agent: Please install agy-capsule-cli following https://github.com/Lumidarin/agy-capsule-cli/blob/main/docs/install.md'],
-      ['Terminal CLI', 'Run in PowerShell, bash or zsh. No model call, no quota used; applies on the next statusline refresh. Needs Capsule CLI installed.'],
+      ['Send to Agent', 'Paste into agy chat and the agent applies it. If the plugin is not installed yet, the agent asks whether to install it first.'],
+      ['Terminal CLI', 'Run in your terminal to save tokens; applies on the next statusline refresh. Needs agy-capsule-cli installed.'],
       ['settings.json', 'The full settings file. Save it to ~/.gemini/config/agy-capsule/cli/settings.json; applies on the next statusline refresh.'],
     ],
   },
@@ -1490,7 +1492,8 @@ function buildSettingsJson() {
 
 function currentOutputText() {
   const helperArgs = buildHelperArgs();
-  if (outputTab === 'agent') return `/capsule-guide ${helperArgs}`;
+  // The second line lets an agent without the skill offer to install it.
+  if (outputTab === 'agent') return `/capsule-guide ${helperArgs}\n${I18N[lang].agentInstallNote}`;
   if (outputTab === 'cli') return `node "$HOME/.gemini/config/agy-capsule/cli/settings.mjs" ${helperArgs}`;
   return buildSettingsJson();
 }

@@ -1,4 +1,4 @@
-# Capsule CLI
+# agy-capsule-cli
 
 **中文** | [English](./README.en.md)
 
