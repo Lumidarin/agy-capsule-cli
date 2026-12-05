@@ -498,6 +498,21 @@
     border-color: rgba(74, 222, 128, 0.55);
     color: #86efac;
   }
+  .import-panel { margin-bottom: 10px; }
+  .import-panel textarea {
+    width: 100%;
+    min-height: 140px;
+    box-sizing: border-box;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    font: 12.5px/1.5 var(--mono);
+    background: transparent;
+    color: inherit;
+  }
+  .import-actions { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .import-error { flex: 1; font-size: 12.5px; color: #d0453a; }
   .output-hint { margin: 9px 0 0; font-size: 12.5px; color: var(--muted); }
 </style>
 </head>
@@ -535,6 +550,13 @@
           <input id="width-slider" type="range" min="48" max="120" value="120">
           <span class="width-val" id="width-val">120</span>
         </label>
+        <span class="bar-sep" aria-hidden="true"></span>
+        <div class="pill-group" role="group" aria-label="Demo" id="demo-group">
+          <button class="pill-btn active" data-demo="auto" data-i18n="demoAuto">自动</button>
+          <button class="pill-btn" data-demo="normal" data-i18n="demoNormal">正常</button>
+          <button class="pill-btn" data-demo="yellow" data-i18n="demoYellow">黄</button>
+          <button class="pill-btn" data-demo="red" data-i18n="demoRed">红</button>
+        </div>
       </div>
     </div>
 
@@ -632,6 +654,18 @@
         <button class="pill-btn" data-tab="cli" data-i18n="tabCli">终端命令 (settings.mjs)</button>
         <button class="pill-btn" data-tab="json">settings.json</button>
       </div>
+      <div class="pill-group">
+        <button class="pill-btn" id="import-btn" type="button" data-i18n="importBtn">导入 settings.json</button>
+        <button class="pill-btn" id="reset-btn" type="button" data-i18n="resetBtn">恢复默认</button>
+      </div>
+    </div>
+    <div class="import-panel" id="import-panel" hidden>
+      <textarea id="import-text" spellcheck="false" data-i18n-ph="importPh"></textarea>
+      <div class="import-actions">
+        <span class="import-error" id="import-error"></span>
+        <button class="pill-btn" id="import-cancel" type="button" data-i18n="importCancel">取消</button>
+        <button class="pill-btn active" id="import-apply" type="button" data-i18n="importApply">应用</button>
+      </div>
     </div>
     <div class="code-wrap">
       <pre class="output-box" id="output-box"></pre>
@@ -666,6 +700,7 @@ const GROUPS = {
 const GROUP_ORDER = Object.keys(GROUPS);
 const META_GROUPS = new Set(['shortcuts', 'model']);
 const QUOTA_GROUPS = new Set(['quotaGroup', 'quota5h', 'quotaWeekly']);
+const QUOTA_ATOMS = new Set(['quotaGroup', ...W5, ...WK]);
 const CARET_SVG = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const FULL_OPTS = { withCountdown: true, withShortcuts: true, withQuotaGroup: true };
 const firstVariant = g => Object.keys(GROUPS[g].variants)[0];
@@ -789,6 +824,11 @@ const I18N = {
   zh: {
     rowSingle: '单行', rowDouble: '双行',
     widthLabel: '终端宽度',
+    demoAuto: '自动', demoNormal: '正常', demoYellow: '黄', demoRed: '红',
+    importBtn: '导入 settings.json', resetBtn: '恢复默认', importCancel: '取消', importApply: '应用',
+    importPh: '粘贴 settings.json 的内容，或 settings.mjs show 的输出',
+    importBadJson: '不是合法的 JSON。', importBadShape: '格式不对：需要一个 settings 对象，layout 为 1–2 行。',
+    importBadBlock: '这个 layout 拼不回组件池里的组件，卡在：',
     poolTitle: '组件池',
     poolTip: [
       ['加入', '点击组件池里的组件，或拖到浅色栏'],
@@ -812,6 +852,11 @@ const I18N = {
   en: {
     rowSingle: 'Single Row', rowDouble: 'Two Rows',
     widthLabel: 'Width',
+    demoAuto: 'Auto', demoNormal: 'Normal', demoYellow: 'Amber', demoRed: 'Red',
+    importBtn: 'Import settings.json', resetBtn: 'Reset', importCancel: 'Cancel', importApply: 'Apply',
+    importPh: 'Paste settings.json, or the output of settings.mjs show',
+    importBadJson: 'Not valid JSON.', importBadShape: 'Wrong shape: expected a settings object with a 1–2 row layout.',
+    importBadBlock: 'This layout does not map back to the block pool; stuck at: ',
     poolTitle: 'Block Pool',
     poolTip: [
       ['Add', 'click a block in the pool, or drag it into the light bar'],
@@ -836,6 +881,7 @@ const I18N = {
 
 let lang = 'zh';
 let scenarioKey = 'normal';
+let demoMode = 'auto';
 let outputTab = 'agent';
 let termWidth = 120;
 let dragData = null;
@@ -964,8 +1010,9 @@ function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShort
     case 'model':
       return { id, plain: d.modelFull, html: esc(d.modelFull) };
     case 'effort': {
-      const txt = prevId === 'model' ? `· ${d.effort}` : d.effort;
-      return { id, plain: txt, html: esc(txt) };
+      const attach = prevId === 'model';
+      const txt = attach ? `·${d.effort}` : d.effort;
+      return { id, plain: txt, html: esc(txt), attach };
     }
     case 'tokensIn':
       return { id, plain: d.inText, html: esc(d.inText) };
@@ -1473,6 +1520,106 @@ function currentOutputText() {
   return buildSettingsJson();
 }
 
+// ---- Import an existing settings.json (raw file or the helper's `show` output) ----
+const IMPORT_MODES = { standard: 'standard', compact: 'compact', pi: 'pi' };
+
+// Turn a side's atomic ids back into groups: at each position take the longest variant that matches.
+function regroupSide(atoms, seen) {
+  const out = [];
+  let i = 0;
+  while (i < atoms.length) {
+    let best = null;
+    for (const g of GROUP_ORDER) {
+      for (const [v, run] of Object.entries(GROUPS[g].variants)) {
+        if (run.every((a, k) => atoms[i + k] === a) && (!best || run.length > best.len)) best = { g, v, len: run.length };
+      }
+    }
+    if (!best || seen.has(best.g)) throw new Error(atoms[i]);
+    seen.add(best.g);
+    out.push(item(best.g, best.v));
+    i += best.len;
+  }
+  return out;
+}
+
+function regroupLayout(rows) {
+  const seen = new Set();
+  return rows.map(r => ({ left: regroupSide(r.left, seen), right: regroupSide(r.right, seen) }));
+}
+
+function applySettingsObject(raw) {
+  const src = raw && typeof raw === 'object' && raw.settings && typeof raw.settings === 'object' ? raw.settings : raw;
+  if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('shape');
+  const mode = IMPORT_MODES[src.mode] || (src.compact === true ? 'compact' : 'standard');
+  let layout;
+  if (Array.isArray(src.layout)) {
+    if (src.layout.length < 1 || src.layout.length > 2) throw new Error('layout');
+    const rows = src.layout.map(r => {
+      if (!r || !Array.isArray(r.left) || !Array.isArray(r.right)) throw new Error('layout');
+      return { left: r.left.map(String), right: r.right.map(String) };
+    });
+    layout = regroupLayout(rows);
+  } else {
+    // No explicit layout: the mode's own layout, minus any blocks `show` turns off.
+    const preset = PRESETS[mode];
+    const base = atomicLayout(preset.layouts[preset.native]);
+    const show = src.show && typeof src.show === 'object' ? src.show : {};
+    const off = id => show[id] === false
+      || (show.quota === false && QUOTA_ATOMS.has(id))
+      || (show.reset === false && (id === 'reset5h' || id === 'resetWeekly'));
+    layout = regroupLayout(base.map(r => ({ left: r.left.filter(id => !off(id)), right: r.right.filter(id => !off(id)) })));
+  }
+  const next = {
+    textColor: ['inherit', 'fixed', 'muted'].includes(src.textColor) ? src.textColor : 'inherit',
+    quotaMark: Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji',
+    context: ['text', 'off'].includes(src.context) ? src.context : 'text',
+    cache: ['text', 'dot', 'off'].includes(src.cache) ? src.cache : 'dot',
+    quota: ['text', 'dot', 'off'].includes(src.quota) ? src.quota : 'dot',
+    layout,
+    thresholds: { ...DEFAULT_THRESHOLDS },
+  };
+  const th = src.thresholds && typeof src.thresholds === 'object' ? src.thresholds : {};
+  for (const k of THRESHOLD_KEYS) {
+    const n = th[k];
+    const [min, max] = THRESHOLD_LIMITS[k];
+    if (Number.isInteger(n) && n >= min && n <= max) next.thresholds[k] = n;
+  }
+  // Same pair rules as the CLI: a bad pair falls back to defaults.
+  const t = next.thresholds;
+  if (t.cacheAmber > t.cacheRed) { t.cacheAmber = DEFAULT_THRESHOLDS.cacheAmber; t.cacheRed = DEFAULT_THRESHOLDS.cacheRed; }
+  if (t.contextAmber > t.contextRed) { t.contextAmber = DEFAULT_THRESHOLDS.contextAmber; t.contextRed = DEFAULT_THRESHOLDS.contextRed; }
+  if (t.quotaRed > t.quotaAmber) { t.quotaAmber = DEFAULT_THRESHOLDS.quotaAmber; t.quotaRed = DEFAULT_THRESHOLDS.quotaRed; }
+  Object.assign(state, next);
+}
+
+// ---- Keep the config across refreshes: URL hash first, then localStorage ----
+const STORE_KEY = 'capsule-configurator';
+function persistState() {
+  try {
+    if (isExactDefault()) {
+      localStorage.removeItem(STORE_KEY);
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      return;
+    }
+    const json = JSON.stringify(JSON.parse(buildSettingsJson()));
+    localStorage.setItem(STORE_KEY, json);
+    history.replaceState(null, '', '#s=' + btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+  } catch {}
+}
+
+function restoreState() {
+  const tries = [];
+  const m = location.hash.match(/^#s=([\w-]+)$/);
+  if (m) tries.push(() => atob(m[1].replace(/-/g, '+').replace(/_/g, '/')));
+  tries.push(() => localStorage.getItem(STORE_KEY));
+  for (const get of tries) {
+    try {
+      const text = get();
+      if (text) { applySettingsObject(JSON.parse(text)); return; }
+    } catch {}
+  }
+}
+
 function updateScenarioInPlace() {
   if (dragData) return;
   const sc = SCENARIOS[scenarioKey];
@@ -1508,6 +1655,7 @@ function applyI18n() {
     const key = el.dataset.i18n;
     if (t[key]) el.textContent = t[key];
   });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t[el.dataset.i18nPh] || ''; });
   // Tips lead with the action name so it is seen first.
   document.querySelectorAll('[data-i18n-tip]').forEach(el => {
     const sep = lang === 'zh' ? '：' : ': ';
@@ -1547,6 +1695,7 @@ function syncUI() {
   const t = I18N[lang];
   document.getElementById('output-hint').textContent = outputTab === 'agent' ? t.hintAgent : outputTab === 'cli' ? t.hintCli : t.hintJson;
   updateCopyButtonLabel(false);
+  persistState();
 }
 
 document.querySelectorAll('[data-lang]').forEach(btn => {
@@ -1658,6 +1807,43 @@ document.querySelectorAll('#output-tabs [data-tab]').forEach(btn => {
   });
 });
 
+document.querySelectorAll('#demo-group [data-demo]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    demoMode = btn.dataset.demo;
+    document.querySelectorAll('#demo-group [data-demo]').forEach(b => b.classList.toggle('active', b === btn));
+    if (demoMode !== 'auto') scenarioKey = demoMode;
+    updateScenarioInPlace();
+  });
+});
+
+const importPanel = document.getElementById('import-panel');
+const importText = document.getElementById('import-text');
+const importError = document.getElementById('import-error');
+document.getElementById('import-btn').addEventListener('click', () => {
+  importPanel.hidden = !importPanel.hidden;
+  importError.textContent = '';
+  if (!importPanel.hidden) importText.focus();
+});
+document.getElementById('import-cancel').addEventListener('click', () => { importPanel.hidden = true; });
+document.getElementById('import-apply').addEventListener('click', () => {
+  const t = I18N[lang];
+  let parsed;
+  try { parsed = JSON.parse(importText.value.replace(/^﻿/, '')); }
+  catch { importError.textContent = t.importBadJson; return; }
+  try { applySettingsObject(parsed); }
+  catch (e) {
+    importError.textContent = e.message === 'shape' || e.message === 'layout' ? t.importBadShape : t.importBadBlock + e.message;
+    return;
+  }
+  importPanel.hidden = true;
+  importText.value = '';
+  syncUI();
+});
+document.getElementById('reset-btn').addEventListener('click', () => {
+  applySettingsObject({});
+  syncUI();
+});
+
 let copyTimer = null;
 document.getElementById('copy-btn').addEventListener('click', async () => {
   const text = currentOutputText();
@@ -1707,12 +1893,14 @@ window.addEventListener('resize', () => {
 });
 
 wirePoolDrop();
+restoreState();
 applyI18n();
 syncUI();
 fitTerminalWidth(true);
 document.fonts?.ready.then(() => fitTerminalWidth());
 
 setInterval(() => {
+  if (demoMode !== 'auto') return;
   const nextIdx = (SCENARIO_ORDER.indexOf(scenarioKey) + 1) % SCENARIO_ORDER.length;
   scenarioKey = SCENARIO_ORDER[nextIdx];
   updateScenarioInPlace();

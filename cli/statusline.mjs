@@ -224,11 +224,15 @@ export function formatLayoutSpec(layout) {
   return layout.map(r => `${r.left.join(',')}|${r.right.join(',')}`).join(';');
 }
 
+// Every mode renders through a layout: an explicit one, or a preset filtered by
+// the `show` flags. Standard and compact share the full standard layout and differ
+// only in their default flags, so `show` can also turn a block back on in compact.
 export function effectiveLayout(settings) {
   const prefs = normalizeSettings(settings);
   if (prefs.layout) return prefs.layout;
-  if (prefs.mode === 'pi') return LAYOUT_PRESETS.pi.map(r => ({ left: [...r.left], right: [...r.right] }));
-  return null;
+  const keep = id => prefs.show[id] !== false;
+  const base = prefs.mode === 'pi' ? LAYOUT_PRESETS.pi : LAYOUT_PRESETS.standard;
+  return base.map(r => ({ left: r.left.filter(keep), right: r.right.filter(keep) }));
 }
 
 export function normalizeSettings(value) {
@@ -403,15 +407,17 @@ export function shortModelName(payload) {
   return stripped || full;
 }
 
+// Row helpers kept for callers that want one part of the default two-row output.
+const MODEL_ROW = Object.freeze([Object.freeze({ left: Object.freeze(['shortcuts']), right: Object.freeze(['model', 'effort']) })]);
+
 export function renderModelLine(payload, color = false, theme = 'light', textColor = DEFAULT_SETTINGS.textColor) {
-  const width = Math.max(1, Math.floor(number(payload?.terminal_width) || 80) - 2);
-  const effort = label(payload?.model?.effort);
-  const model = cleanModelName(payload);
-  const right = (model + (effort ? ` · ${effort}` : '')).slice(0, width);
-  let left = ['working', 'tool_use'].includes(payload?.agent_state) ? 'esc to cancel' : '? for shortcuts';
-  if (left.length + 2 + right.length > width) left = '';
-  const line = left + ' '.repeat(width - left.length - right.length) + right;
-  return color && textColor !== 'plain' ? tint(line, 'muted', theme) : line;
+  return renderLayoutRows(payload, { color, theme, settings: { textColor }, layout: MODEL_ROW })[0] ?? '';
+}
+
+export function renderStatusline(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
+  const rows = effectiveLayout(settings).filter(r => ![...r.left, ...r.right].every(id => META_BLOCKS.has(id)));
+  if (!rows.length) return '';
+  return renderLayoutRows(payload, { now, color, lastResponseAtMs, settings, theme, layout: rows }).join('\n');
 }
 
 export function formatTokens(value) {
@@ -481,48 +487,6 @@ function paintBase(text, tone, theme = 'light') {
   return code + text.replaceAll('\x1b[0m', code) + '\x1b[0m';
 }
 
-// The reset countdown sits right against its percentage: "96%(2h 26m)".
-function attachReset(parts, text, afterPercent) {
-  if (!text) return;
-  if (afterPercent && parts.length) parts[parts.length - 1] += text;
-  else parts.push(text);
-}
-
-function quotaGroups(quota, model, now, countdown, showName = true, show = MODES.standard, marks = QUOTA_MARKS.emoji) {
-  const selected = currentGroup(model, quota);
-  if (!selected) return [];
-  const groups = new Map();
-  const entries = Object.entries(quota && typeof quota === 'object' ? quota : {});
-  const order = Object.keys(knownBuckets);
-  entries.sort(([a], [b]) => (order.indexOf(a) < 0 ? 999 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 999 : order.indexOf(b)) || a.localeCompare(b));
-  for (const [id, bucket] of entries) {
-    if (!bucket || typeof bucket !== 'object' || bucket.disabled === true) continue;
-    const [group, kind] = knownBuckets[id] || [label(id) || 'Unknown', ''];
-    if (group !== selected) continue;
-    const fraction = number(bucket.remaining_fraction);
-    const amount = number(bucket.remaining_amount);
-    const value = fraction !== null ? `${Math.round(fraction * 100)}%` : amount !== null ? `${formatTokens(amount)} units` : '--';
-    const parts = [];
-    if (kind === '5h') {
-      if (show.quota5hIcon) parts.push(marks[0]);
-      if (show.quota5h) parts.push(value);
-      if (countdown && show.reset5h) attachReset(parts, resetText(bucket, now).trim(), show.quota5h);
-    } else if (kind === 'weekly') {
-      if (show.quotaWeeklyIcon) parts.push(marks[1]);
-      if (show.quotaWeekly) parts.push(value);
-      if (countdown && show.resetWeekly) attachReset(parts, resetText(bucket, now).trim(), show.quotaWeekly);
-    } else {
-      parts.push(value);
-      if (countdown && (show.reset5h || show.resetWeekly)) attachReset(parts, resetText(bucket, now).trim(), true);
-    }
-    if (!parts.length) continue;
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(parts.join(' '));
-  }
-  if (!groups.size && showName) return [selected];
-  return [...groups].map(([name, parts]) => `${showName ? name + ' ' : ''}${parts.join(' ')}`);
-}
-
 function clipText(text, budget) {
   let clipped = '';
   let used = 0;
@@ -548,111 +512,6 @@ function fallbackStatusline(settings) {
   const parts = [ctxParts.join(' '), cacheParts.join(' ')].filter(Boolean);
   if (!parts.length && (show.quota5h || show.quotaWeekly)) parts.push('--');
   return parts.join('  ');
-}
-
-export function renderStatusline(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
-  const prefs = normalizeSettings(settings);
-  const { show } = prefs;
-  const p = payload && typeof payload === 'object' ? payload : {};
-  const width = Math.max(1, Math.floor(number(p.terminal_width) || 80) - 2);
-  const context = p.context_window || {};
-  const percentage = number(context.used_percentage);
-  const size = number(context.context_window_size);
-  const pct = percentage === null ? '--' : `${percentage.toFixed(1)}%`;
-  const capStr = `(${size > 0 ? formatTokens(size) : '--'})`;
-  const usage = context.current_usage;
-  let cacheHit = null;
-  if (usage && width >= 30) {
-    const input = number(usage.input_tokens);
-    const cached = number(usage.cache_read_input_tokens);
-    cacheHit = input !== null && cached !== null && input + cached > 0
-      ? `${(cached / (input + cached) * 100).toFixed(1)}%` : '--';
-  }
-
-  const buildLeft = ({ withContext = true, withCapacity = true, withCache = true, shortContext = false } = {}) => {
-    const ctxParts = [];
-    if (withContext && show.contextLabel) ctxParts.push(shortContext ? 'C' : 'Ctx');
-    if (withContext && show.context) ctxParts.push(pct);
-    if (withCapacity && show.capacity) ctxParts.push(capStr);
-    const cacheParts = [];
-    if (withCache && cacheHit !== null) {
-      if (show.cacheLabel) cacheParts.push('Cache');
-      if (show.cache) cacheParts.push(cacheHit);
-      if (cacheParts.length && prefs.cache === 'dot') cacheParts.push('●');
-    }
-    return [ctxParts.join(' '), cacheParts.join(' ')].filter(Boolean).join('  ');
-  };
-
-  const anyRightEnabled = show.quotaGroup || show.quota5hIcon || show.quota5h || show.reset5h || show.quotaWeeklyIcon || show.quotaWeekly || show.resetWeekly;
-  const buildRight = (countdown, showName = show.quotaGroup) => {
-    if (!anyRightEnabled) return '';
-    const text = quotaGroups(p.quota, p.model, now, countdown, showName, show, QUOTA_MARKS[prefs.quotaMark]).join(' | ');
-    if (text) return `${prefs.quota === 'dot' ? '● ' : ''}${text}`;
-    return !currentGroup(p.model, p.quota) && (show.quota5h || show.quotaWeekly) ? '--' : '';
-  };
-
-  let leftOpts = { withContext: true, withCapacity: true, withCache: true, shortContext: false };
-  let left = buildLeft(leftOpts);
-  let right = buildRight(width >= 70, show.quotaGroup);
-  const fits = () => displayWidth(left) + (left && right ? 2 : 0) + displayWidth(right) <= width;
-
-  // Keep one row: reduce optional detail before sacrificing context or quotas.
-  if (!fits()) right = buildRight(false, show.quotaGroup);
-  if (!fits() && (show.context || show.contextLabel || show.capacity)) { leftOpts = { ...leftOpts, withCache: false }; left = buildLeft(leftOpts); }
-  if (!fits() && (show.context || show.contextLabel)) { leftOpts = { ...leftOpts, withCapacity: false }; left = buildLeft(leftOpts); }
-  if (!fits()) right = buildRight(false, false);
-  if (!fits()) {
-    if (right) {
-      leftOpts = { withContext: width >= 12 && (show.context || show.contextLabel), withCapacity: false, withCache: false, shortContext: true };
-      left = buildLeft(leftOpts);
-      const budget = Math.max(1, width - displayWidth(left) - (left ? 1 : 0));
-      right = clipText(right, budget);
-    } else {
-      leftOpts = { ...leftOpts, withCache: (show.context || show.contextLabel) ? false : leftOpts.withCache, shortContext: true };
-      left = buildLeft(leftOpts);
-      if (!fits()) left = clipText(left, width);
-    }
-  }
-
-  // Compute padding before adding ANSI controls; quota ends at the right edge.
-  const padding = right ? ' '.repeat(Math.max(0, width - displayWidth(left) - displayWidth(right))) : '';
-  const useColor = color && prefs.textColor !== 'plain';
-  const baseTone = prefs.textColor === 'fixed' ? 'body' : prefs.textColor === 'muted' ? 'muted' : null;
-  if (useColor) {
-    const age = number(lastResponseAtMs) !== null ? now - lastResponseAtMs : null;
-    const cacheTone = cacheToneFor(age, prefs.thresholds);
-    const ctxTone = contextToneFor(percentage, prefs.thresholds);
-    if (left) {
-      const ctxParts = [];
-      if (leftOpts.withContext && show.contextLabel) ctxParts.push(leftOpts.shortContext ? 'C' : 'Ctx');
-      if (leftOpts.withContext && show.context) {
-        const pctColored = prefs.context === 'text' && ctxTone !== 'neutral' ? tint(pct, ctxTone, theme) : pct;
-        ctxParts.push(pctColored);
-      }
-      if (leftOpts.withCapacity && show.capacity) ctxParts.push(capStr);
-
-      let cacheColored = '';
-      if (leftOpts.withCache && cacheHit !== null) {
-        const cacheParts = [];
-        if (show.cacheLabel) cacheParts.push('Cache');
-        if (show.cache) cacheParts.push(cacheHit);
-        if (cacheParts.length) {
-          cacheColored = cacheParts.join(' ');
-          if (prefs.cache === 'dot') cacheColored += ` ${tint('●', cacheTone, theme)}`;
-          else if (prefs.cache === 'text' && cacheTone !== 'neutral') cacheColored = tint(cacheColored, cacheTone, theme);
-        }
-      }
-      const coloredLeft = [ctxParts.join(' '), cacheColored].filter(Boolean).join('  ');
-      if (coloredLeft.replace(/\x1b\[[\d;]+m/g, '') === left) left = coloredLeft;
-      if (baseTone) left = paintBase(left, baseTone, theme);
-    }
-    if (right) {
-      if (prefs.quota === 'dot') right = right.replace('●', tint('●', quotaTone(p, show, prefs.thresholds), theme));
-      else if (prefs.quota === 'text') right = right.replace(/\b(\d+)%/g, (text, percent) => { const tone = quotaToneFor(Number(percent), prefs.thresholds); return tone === 'neutral' ? text : tint(text, tone, theme); });
-      if (baseTone) right = paintBase(right, baseTone, theme);
-    }
-  }
-  return left + padding + right;
 }
 
 const META_BLOCKS = new Set(['shortcuts', 'model', 'effort']);
@@ -684,9 +543,9 @@ function layoutShowFlags(layout) {
   return flags;
 }
 
-export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
+export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light', layout: layoutOverride = null } = {}) {
   const prefs = normalizeSettings(settings);
-  const layout = effectiveLayout(prefs) || LAYOUT_PRESETS.standard;
+  const layout = layoutOverride || effectiveLayout(prefs);
   const p = payload && typeof payload === 'object' ? payload : {};
   const width = Math.max(1, Math.floor(number(p.terminal_width) || 80) - 2);
   const context = p.context_window || {};
@@ -752,8 +611,9 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
       }
       case 'effort': {
         if (!effortText) return null;
-        const text = prevId === 'model' ? `· ${effortText}` : effortText;
-        return { id, plain: text, colored: text };
+        const attach = prevId === 'model';
+        const text = attach ? `·${effortText}` : effortText;
+        return { id, plain: text, colored: text, attach };
       }
       case 'tokensIn': {
         if (!totalIn) return null;
@@ -779,6 +639,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain: pct, colored };
       }
       case 'capacity': {
+        if (!opts.withCapacity) return null;
         return { id, plain: capStr, colored: capStr };
       }
       case 'contextCompact': {
@@ -788,17 +649,17 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
         return { id, plain, colored: `${pctColored}/${capRaw}` };
       }
       case 'cacheLabel': {
-        if (cacheHit === null) return null;
+        if (!opts.withCache || cacheHit === null) return null;
         const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint('Cache', cacheTone, theme) : 'Cache';
         return { id, plain: 'Cache', colored };
       }
       case 'cache': {
-        if (cacheHit === null) return null;
+        if (!opts.withCache || cacheHit === null) return null;
         const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint(cacheHit, cacheTone, theme) : cacheHit;
         return { id, plain: cacheHit, colored };
       }
       case 'cacheCompact': {
-        if (cacheHit === null || cacheHit === '--') return null;
+        if (!opts.withCache || cacheHit === null || cacheHit === '--') return null;
         const plain = `CH${cacheHit}`;
         const colored = useColor && prefs.cache === 'text' && cacheTone !== 'neutral' ? tint(plain, cacheTone, theme) : plain;
         return { id, plain, colored };
@@ -887,15 +748,19 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
   for (let rowIdx = 0; rowIdx < layout.length; rowIdx++) {
     const row = layout[rowIdx];
     const allIds = [...row.left, ...row.right];
-    const isPureMetaRow = layout.length > 1 && allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
-    let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true };
+    const isPureMetaRow = allIds.length > 0 && allIds.every(id => META_BLOCKS.has(id));
+    let opts = { withCountdown: width >= 70, withShortcuts: true, withQuotaGroup: true, withCache: true, withCapacity: true };
     let left = buildSide(row.left, opts);
     let right = buildSide(row.right, opts);
     const fits = () => displayWidth(left.plain) + (left.plain && right.plain ? 2 : 0) + displayWidth(right.plain) <= width;
 
-    if (!fits()) { opts = { ...opts, withCountdown: false }; left = buildSide(row.left, opts); right = buildSide(row.right, opts); }
-    if (!fits()) { opts = { ...opts, withShortcuts: false }; left = buildSide(row.left, opts); right = buildSide(row.right, opts); }
-    if (!fits()) { opts = { ...opts, withQuotaGroup: false }; left = buildSide(row.left, opts); right = buildSide(row.right, opts); }
+    // Drop whole optional pieces, least important first, before clipping anything.
+    for (const drop of ['withCountdown', 'withShortcuts', 'withCache', 'withCapacity', 'withQuotaGroup']) {
+      if (fits()) break;
+      opts = { ...opts, [drop]: false };
+      left = buildSide(row.left, opts);
+      right = buildSide(row.right, opts);
+    }
 
     let leftText = useColor ? left.colored : left.plain;
     let rightText = useColor ? right.colored : right.plain;
@@ -936,14 +801,8 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
 }
 
 export function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
-  const prefs = normalizeSettings(settings);
-  if (prefs.layout || prefs.mode === 'pi') {
-    const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings: prefs, theme });
-    return rows.length ? rows.join('\n') + '\n' : '';
-  }
-  const modelLine = renderModelLine(payload, color, theme, prefs.textColor);
-  const statusLine = renderStatusline(payload, { now, color, lastResponseAtMs, settings: prefs, theme });
-  return statusLine ? `${modelLine}\n${statusLine}\n` : `${modelLine}\n`;
+  const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings, theme });
+  return rows.length ? rows.join('\n') + '\n' : '';
 }
 
 export async function main() {
@@ -954,13 +813,10 @@ export async function main() {
     const payload = JSON.parse(input);
     const color = !('NO_COLOR' in process.env) && !process.argv.includes('--plain') && settings.textColor !== 'plain';
     const theme = color ? readTheme() : 'light';
-    const layout = effectiveLayout(settings);
-    const allBlocks = layout ? new Set(layout.flatMap(r => [...r.left, ...r.right])) : null;
-    const hasCacheBlock = allBlocks
-      ? (allBlocks.has('cache') || allBlocks.has('cacheLabel') || allBlocks.has('cacheCompact'))
-      : (settings.show.cache || settings.show.cacheLabel);
+    const allBlocks = new Set(effectiveLayout(settings).flatMap(r => [...r.left, ...r.right]));
+    const hasCacheBlock = [...CACHE_BLOCKS].some(id => allBlocks.has(id));
     const needLastResponseAt = hasCacheBlock && color && settings.cache !== 'off';
-    const needCacheRead = Boolean(allBlocks && allBlocks.has('cacheRead'));
+    const needCacheRead = allBlocks.has('cacheRead');
     const { lastResponseAtMs, sessionCacheReadTokens } = await readConversationStats(payload, homedir(), { needLastResponseAt, needCacheRead });
     process.stdout.write(renderOutput(payload, { color, lastResponseAtMs, sessionCacheReadTokens, settings, theme }));
   } catch {
