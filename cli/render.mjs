@@ -99,14 +99,14 @@ export const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'fai
 // Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
 export function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
 // Markers in front of the 5h and weekly quota: [5h, weekly].
-export const QUOTA_MARKS = Object.freeze({ symbol: ['◷', '▦'], symbolSpaced: ['◷', '▦'], emoji: ['🕔', '📅'], zh: ['伍', '周'], zhSpaced: ['伍', '周'], en: ['5h', 'wk'] });
+export const QUOTA_MARKS = Object.freeze({ symbol: ['◷', '▦'], emoji: ['🕔', '📅'], zh: ['伍', '周'], en: ['5h', 'wk'] });
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
 // Terminal palette: follow AGY / the OS ('auto'), or force one.
 export const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
 // Whether the TTFT block keeps its "TTFT" / "Total" words: "TTFT 1.2s" or "1.2s".
 export const TTFT_LABELS = Object.freeze(['on', 'off']);
-// Marks glued to the number with no space: ◷96%, 伍96%.
-const TIGHT_MARKS = new Set(['symbol', 'zh']);
+// Whether a space separates the quota mark from its number: ◷96% vs ◷ 96%.
+export const QUOTA_MARK_SPACES = Object.freeze(['off', 'on']);
 export const COUNTDOWN_STYLES = Object.freeze(['tight', 'spaced', 'zhTight', 'zhSpaced']);
 const ZH_UNITS = { d: '天', h: '时', m: '分' };
 
@@ -133,6 +133,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   countdownStyle: 'tight',
   theme: 'auto',
   ttftLabel: 'on',
+  quotaMarkSpace: 'off',
   context: 'text',
   cache: 'dot',
   quota: 'dot',
@@ -263,6 +264,7 @@ export function normalizeSettings(value) {
     countdownStyle: COUNTDOWN_STYLES.includes(value?.countdownStyle) ? value.countdownStyle : DEFAULT_SETTINGS.countdownStyle,
     theme: THEME_SETTINGS.includes(value?.theme) ? value.theme : DEFAULT_SETTINGS.theme,
     ttftLabel: TTFT_LABELS.includes(value?.ttftLabel) ? value.ttftLabel : DEFAULT_SETTINGS.ttftLabel,
+    quotaMarkSpace: QUOTA_MARK_SPACES.includes(value?.quotaMarkSpace) ? value.quotaMarkSpace : DEFAULT_SETTINGS.quotaMarkSpace,
     context: DEFAULT_SETTINGS.context,
     cache: DEFAULT_SETTINGS.cache,
     quota: DEFAULT_SETTINGS.quota,
@@ -588,7 +590,7 @@ function renderAtom(f, id, prevId, opts) {
     case 'quota5h': {
       if (!opts.withQuotaValue || !f.b5h) return null;
       const { text, tone } = quotaValue(f.b5h);
-      return piece(id, text, tone, prevId === 'quota5hIcon' && TIGHT_MARKS.has(prefs.quotaMark));
+      return piece(id, text, tone, prevId === 'quota5hIcon' && prefs.quotaMarkSpace !== 'on');
     }
     case 'reset5h': {
       if (!opts.withCountdown || !f.b5h) return null;
@@ -601,7 +603,7 @@ function renderAtom(f, id, prevId, opts) {
     case 'quotaWeekly': {
       if (!opts.withQuotaValue || !f.bWeekly) return null;
       const { text, tone } = quotaValue(f.bWeekly);
-      return piece(id, text, tone, prevId === 'quotaWeeklyIcon' && TIGHT_MARKS.has(prefs.quotaMark));
+      return piece(id, text, tone, prevId === 'quotaWeeklyIcon' && prefs.quotaMarkSpace !== 'on');
     }
     case 'resetWeekly': {
       if (!opts.withCountdown || !f.bWeekly) return null;

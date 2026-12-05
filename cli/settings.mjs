@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  COUNTDOWN_STYLES, DEFAULT_SETTINGS, THEME_SETTINGS, TTFT_LABELS, defaultTextColor, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
+  COUNTDOWN_STYLES, DEFAULT_SETTINGS, THEME_SETTINGS, TTFT_LABELS, QUOTA_MARK_SPACES, defaultTextColor, DEFAULT_THRESHOLDS, MODES, QUOTA_MARKS, SHOW_KEYS, TEXT_COLOR_MODES, THRESHOLD_KEYS, THRESHOLD_LIMITS,
   normalizeSettings, parseLayoutSpec, validThreshold,
 } from './statusline.mjs';
 
@@ -79,7 +79,8 @@ export const USAGE = [
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|faint|plain),',
-  '                                    quotaMark (symbol|symbolSpaced|emoji|zh|zhSpaced|en: ◷▦ / ◷ ▦ / 🕔📅 / 伍周 / 伍 周 / 5h wk),',
+  '                                    quotaMark (symbol|emoji|zh|en: ◷ / 🕔 / 伍 / 5h),',
+  '                                    quotaMarkSpace (off|on: "◷96%" or "◷ 96%"),',
   '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
   '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
   '                                    theme (auto|light|dark: follow AGY/OS, or force one),',
@@ -121,6 +122,7 @@ function computeDefaultsUsed(raw, effective) {
   if (Object.hasOwn(raw, 'countdownStyle') && !COUNTDOWN_STYLES.includes(raw.countdownStyle)) used.push('countdownStyle');
   if (Object.hasOwn(raw, 'theme') && !THEME_SETTINGS.includes(raw.theme)) used.push('theme');
   if (Object.hasOwn(raw, 'ttftLabel') && !TTFT_LABELS.includes(raw.ttftLabel)) used.push('ttftLabel');
+  if (Object.hasOwn(raw, 'quotaMarkSpace') && !QUOTA_MARK_SPACES.includes(raw.quotaMarkSpace)) used.push('quotaMarkSpace');
   for (const key of ALERT_KEYS) {
     if (raw[key] !== effective[key]) used.push(key);
   }
@@ -145,7 +147,7 @@ function computeDefaultsUsed(raw, effective) {
   return used;
 }
 
-function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme, ttftLabel) {
+function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme, ttftLabel, quotaMarkSpace) {
   const next = { ...raw, mode, ...alerts };
   for (const legacy of ['compact', 'contextLabel', 'cacheLabel', 'quota5hLabel', 'quotaWeeklyLabel']) {
     delete next[legacy];
@@ -160,6 +162,8 @@ function persistSettings(raw, mode, textColor, alerts, show, layout, thresholds,
   else delete next.theme;
   if (ttftLabel !== DEFAULT_SETTINGS.ttftLabel) next.ttftLabel = ttftLabel;
   else delete next.ttftLabel;
+  if (quotaMarkSpace !== DEFAULT_SETTINGS.quotaMarkSpace) next.quotaMarkSpace = quotaMarkSpace;
+  else delete next.quotaMarkSpace;
   const overrides = computeOverrides(mode, show);
   if (Object.keys(overrides).length && !layout) next.show = overrides;
   else delete next.show;
@@ -194,6 +198,7 @@ export function settingsCommand(args = [], directory = here) {
   let countdownStyle = effective.countdownStyle;
   let theme = effective.theme;
   let ttftLabel = effective.ttftLabel;
+  let quotaMarkSpace = effective.quotaMarkSpace;
   const alerts = { context: effective.context, cache: effective.cache, quota: effective.quota };
   let show = { ...effective.show };
   let layout = effective.layout ? effective.layout.map(r => ({ left: [...r.left], right: [...r.right] })) : null;
@@ -214,6 +219,7 @@ export function settingsCommand(args = [], directory = here) {
     countdownStyle = DEFAULT_SETTINGS.countdownStyle;
     theme = DEFAULT_SETTINGS.theme;
     ttftLabel = DEFAULT_SETTINGS.ttftLabel;
+    quotaMarkSpace = DEFAULT_SETTINGS.quotaMarkSpace;
     alerts.context = DEFAULT_SETTINGS.context;
     alerts.cache = DEFAULT_SETTINGS.cache;
     alerts.quota = DEFAULT_SETTINGS.quota;
@@ -255,10 +261,8 @@ export function settingsCommand(args = [], directory = here) {
       } else if (['quotamark', 'quota-mark', 'quota_mark'].includes(lowerKey)) {
         const parsed = {
           symbol: 'symbol', icon: 'symbol',
-          symbolspaced: 'symbolSpaced', 'symbol-spaced': 'symbolSpaced', symbol_spaced: 'symbolSpaced',
           emoji: 'emoji',
-          zh: 'zh', cn: 'zh', zhtight: 'zh', 'zh-tight': 'zh',
-          zhspaced: 'zhSpaced', 'zh-spaced': 'zhSpaced', zh_spaced: 'zhSpaced',
+          zh: 'zh', cn: 'zh',
           en: 'en', letter: 'en',
         }[String(value || '').toLowerCase()];
         if (!parsed) throw new Error(`quotaMark: choose ${Object.keys(QUOTA_MARKS).join(', ')}`);
@@ -278,6 +282,10 @@ export function settingsCommand(args = [], directory = here) {
         const parsed = parseToggle(value);
         if (parsed === null) throw new Error(`ttftLabel: choose ${TTFT_LABELS.join(', ')}`);
         ttftLabel = parsed ? 'on' : 'off';
+      } else if (['quotamarkspace', 'quota-mark-space', 'quota_mark_space'].includes(lowerKey)) {
+        const parsed = parseToggle(value);
+        if (parsed === null) throw new Error(`quotaMarkSpace: choose ${QUOTA_MARK_SPACES.join(', ')}`);
+        quotaMarkSpace = parsed ? 'on' : 'off';
       } else if (ALERT_KEYS.includes(key)) {
         const allowed = key === 'context' ? ['text', 'off'] : ['text', 'dot', 'off'];
         if (!allowed.includes(value)) throw new Error(`${key}: choose ${allowed.join(', ')}`);
@@ -312,7 +320,7 @@ export function settingsCommand(args = [], directory = here) {
     throw new Error(`quotaRed (${thresholds.quotaRed}) must not be greater than quotaAmber (${thresholds.quotaAmber})`);
   }
 
-  const next = persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme, ttftLabel);
+  const next = persistSettings(raw, mode, textColor, alerts, show, layout, thresholds, quotaMark, countdownStyle, theme, ttftLabel, quotaMarkSpace);
   writeFileSync(path, JSON.stringify(next, null, 2) + '\n', 'utf8');
   const saved = normalizeSettings(JSON.parse(readFileSync(path, 'utf8')));
   return {

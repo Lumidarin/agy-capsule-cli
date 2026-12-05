@@ -6,7 +6,8 @@
 
 ### 变更
 - 默认额度标记从 emoji `🕔` `📅` 换成单宽符号 `◷` `▦`，并且紧贴数字（`◷96%`），少占格子，终端里对齐更稳。
-- `quotaMark` 新增 `symbolSpaced`（`◷ 96%`，符号后带空格）；原来的 `🕔` `📅` 保留为 `emoji` 选项。
+- 原来的 `🕔` `📅` 保留为 `quotaMark` 的 `emoji` 选项。
+- 新增 `quotaMarkSpace` 设置：所有额度标记都可以选后面加不加空格，`off`（默认）`◷96%`，`on` `◷ 96%`。`quotaMark` 的 `zhSpaced` 去掉了，改用 `zh` + `quotaMarkSpace on`。
 
 ## [0.2.2] - 2026-12-05
 

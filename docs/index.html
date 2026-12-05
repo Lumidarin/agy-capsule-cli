@@ -866,7 +866,7 @@ const I18N = {
     poolEmpty: '所有组件均已放入状态栏；可将上方任意组件拖回此处移除。',
     ctxAlert: '上下文占用提醒', cacheAlert: '缓存过期提醒', quotaAlert: '额度提醒', textColorLabel: '正文颜色',
     optDot: '圆点变色', optText: '文字变色', optOff: '关闭', optNone: '无',
-    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', tcFaint: '浅灰', quotaMarkLabel: '额度标记', countdownLabel: '倒计时格式', ttftLabelLabel: '前缀文字',
+    tcInherit: '跟随正文', tcFixed: '固定黑白', tcMuted: '柔和灰', tcFaint: '浅灰', quotaMarkLabel: '额度标记', quotaMarkSpaceLabel: '标记后空格', countdownLabel: '倒计时格式', ttftLabelLabel: '前缀文字',
     cacheThresh: '缓存变色阈值', ctxThresh: '上下文变色阈值', quotaThresh: '额度变色阈值', amber: '变黄', red: '变红', unitMin: '分钟', unitLeft: '% 剩余',
     tabAgent: '发给 Agent', tabCli: '终端命令',
     copyTip: '复制', copiedTip: '已复制',
@@ -903,7 +903,7 @@ const I18N = {
     poolEmpty: 'All blocks are placed; drag any block back here to remove it.',
     ctxAlert: 'Ctx Usage Alert', cacheAlert: 'Cache Expiry Alert', quotaAlert: 'Quota Alert', textColorLabel: 'Body Color',
     optDot: 'Dot ●', optText: 'Text', optOff: 'Off', optNone: 'None',
-    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', tcFaint: 'Faint Gray', quotaMarkLabel: 'Quota Marker', countdownLabel: 'Countdown', ttftLabelLabel: 'Prefix',
+    tcInherit: 'Follow Body', tcFixed: 'Fixed B/W', tcMuted: 'Muted Gray', tcFaint: 'Faint Gray', quotaMarkLabel: 'Quota Marker', quotaMarkSpaceLabel: 'Space After Marker', countdownLabel: 'Countdown', ttftLabelLabel: 'Prefix',
     cacheThresh: 'Cache Threshold', ctxThresh: 'Ctx Threshold', quotaThresh: 'Quota Threshold', amber: 'Yellow', red: 'Red', unitMin: 'min', unitLeft: '% left',
     tabAgent: 'Send to Agent', tabCli: 'Terminal CLI',
     copyTip: 'Copy', copiedTip: 'Copied',
@@ -933,6 +933,7 @@ function defaultWebState() {
   return {
     textColor: 'faint',
     quotaMark: 'symbol',
+    quotaMarkSpace: 'off',
     countdownStyle: 'tight',
     ttftLabel: 'on',
     context: 'text',
@@ -963,6 +964,7 @@ function previewSettings() {
     quotaMark: state.quotaMark === 'none' ? 'symbol' : state.quotaMark,
     countdownStyle: state.countdownStyle,
     ttftLabel: state.ttftLabel,
+    quotaMarkSpace: state.quotaMarkSpace,
     context: state.context, cache: state.cache, quota: state.quota,
     thresholds: state.thresholds,
   };
@@ -1214,7 +1216,8 @@ function renderEditorSettingsHtml(g) {
   } else if (kind === 'quota') {
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaAlert)}</span>${pills('quota', [['dot', t.optDot], ['text', t.optText], ['off', t.optOff]])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaThresh)}</span>${thresh('quotaAmber', 'quotaRed', t.unitLeft)}</div>`);
-    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['symbol', '◷▦'], ['symbolSpaced', '◷ ▦'], ['emoji', '🕔📅'], ['zh', '伍周'], ['zhSpaced', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['symbol', '◷▦'], ['emoji', '🕔📅'], ['zh', '伍周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkSpaceLabel)}</span>${pills('quotaMarkSpace', [['off', '◷96%'], ['on', '◷ 96%']])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.countdownLabel)}</span>${pills('countdownStyle', [['tight', '4h13m'], ['spaced', '4h 13m'], ['zhTight', '4时13分'], ['zhSpaced', '4时 13分']])}</div>`);
   } else if (kind === 'ttft') {
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.ttftLabelLabel)}</span>${pills('ttftLabel', [['on', 'TTFT 1.2s'], ['off', '1.2s']])}</div>`);
@@ -1463,6 +1466,7 @@ function isWebDefault() {
     && state.quotaMark === 'symbol'
     && state.countdownStyle === 'tight'
     && state.ttftLabel === 'on'
+    && state.quotaMarkSpace === 'off'
     && state.context === 'text'
     && state.cache === 'text'
     && state.quota === 'text'
@@ -1489,6 +1493,7 @@ function buildHelperArgs() {
   for (const k of THRESHOLD_KEYS) args.push(k, state.thresholds[k]);
   // Only when changed, so the command still works with an older installed helper.
   if (state.ttftLabel === 'off') args.push('ttftLabel', 'off');
+  if (state.quotaMarkSpace === 'on') args.push('quotaMarkSpace', 'on');
   if (!m?.native) {
     args.push('layout', `"${layoutSpec(state.layout)}"`);
   }
@@ -1512,6 +1517,7 @@ function buildSettingsJson() {
   if (state.quotaMark !== 'symbol' && state.quotaMark !== 'none') obj.quotaMark = state.quotaMark;
   if (state.countdownStyle !== 'tight') obj.countdownStyle = state.countdownStyle;
   if (state.ttftLabel === 'off') obj.ttftLabel = 'off';
+  if (state.quotaMarkSpace === 'on') obj.quotaMarkSpace = 'on';
   if (!thresholdsAreDefault()) {
     obj.thresholds = Object.fromEntries(THRESHOLD_KEYS
       .filter(k => state.thresholds[k] !== DEFAULT_THRESHOLDS[k]).map(k => [k, state.thresholds[k]]));
@@ -1598,6 +1604,7 @@ function applySettingsObject(raw) {
       : (Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'symbol'),
     countdownStyle: COUNTDOWN_STYLES.includes(src.countdownStyle) ? src.countdownStyle : 'tight',
     ttftLabel: src.ttftLabel === 'off' ? 'off' : 'on',
+    quotaMarkSpace: src.quotaMarkSpace === 'on' ? 'on' : 'off',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',
     cache: ['text', 'dot', 'off'].includes(src.cache) ? src.cache : 'dot',
     quota: ['text', 'dot', 'off'].includes(src.quota) ? src.quota : 'dot',

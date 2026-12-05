@@ -69,7 +69,9 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 
 ### 3b. Quota marker (`quotaMark`)
 
-The marker in front of the 5h and weekly quota: `symbol` (default) `◷` / `▦` glued to the number (`◷96%`); `symbolSpaced` the same with a space (`◷ 96%`); `emoji` `🕔` / `📅`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
+The marker in front of the 5h and weekly quota: `symbol` (default) `◷` / `▦`; `emoji` `🕔` / `📅`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
+
+`quotaMarkSpace` sets whether a space follows the marker, for every marker: `off` (default) `◷96%`; `on` `◷ 96%`. Example: `node "<helper>" set quotaMarkSpace on`.
 
 ### 3c. Countdown format (`countdownStyle`)
 

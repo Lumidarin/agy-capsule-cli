@@ -276,13 +276,18 @@ test('custom thresholds move cache and context yellow/red points; invalid values
 test('quota marker setting replaces the 5h/weekly symbol in both renderers', () => {
   const p = structuredClone(samples.cachedResponse);
   p.terminal_width = 160;
-  for (const [mark, a, b, sep] of [['zh', '伍', '周', ''], ['zhSpaced', '伍', '周', ' '], ['en', '5h', 'wk', ' '], ['symbolSpaced', '◷', '▦', ' '], ['emoji', '🕔', '📅', ' ']]) {
-    const legacy = renderStatusline(p, { now, settings: { quotaMark: mark } });
-    assert.ok(legacy.includes(`${a}${sep}97%`) && legacy.includes(`${b}${sep}19%`), legacy);
-    if (!mark.startsWith('symbol')) assert.doesNotMatch(legacy, /◷|▦/);
-    const pi = renderOutput(p, { now, settings: { mode: 'pi', quotaMark: mark } });
-    assert.ok(pi.includes(`${a}${sep}97%`) && pi.includes(`${b}${sep}19%`), pi);
+  for (const [mark, a, b] of [['symbol', '◷', '▦'], ['emoji', '🕔', '📅'], ['zh', '伍', '周'], ['en', '5h', 'wk']]) {
+    for (const [space, sep] of [['off', ''], ['on', ' ']]) {
+      const settings = { quotaMark: mark, quotaMarkSpace: space };
+      const legacy = renderStatusline(p, { now, settings });
+      assert.ok(legacy.includes(`${a}${sep}97%`) && legacy.includes(`${b}${sep}19%`), legacy);
+      if (mark !== 'symbol') assert.doesNotMatch(legacy, /◷|▦/);
+      const pi = renderOutput(p, { now, settings: { mode: 'pi', ...settings } });
+      assert.ok(pi.includes(`${a}${sep}97%`) && pi.includes(`${b}${sep}19%`), pi);
+    }
   }
+  assert.equal(normalizeSettings({}).quotaMarkSpace, 'off');
+  assert.equal(normalizeSettings({ quotaMarkSpace: 'nope' }).quotaMarkSpace, 'off');
   assert.equal(normalizeSettings({ quotaMark: 'nope' }).quotaMark, 'symbol');
   const spaced = renderStatusline(p, { now, settings: { countdownStyle: 'spaced' } });
   assert.ok(spaced.endsWith('◷97%(3h 0m) ▦19%(4d 0h)'), spaced);
@@ -355,7 +360,7 @@ test('settings reload on each read; missing or invalid fields fall back independ
     show: { cache: true, reset: 'nope' },
   }));
   assert.deepEqual(readSettings(path), {
-    mode: 'compact', textColor: 'fixed', quotaMark: 'symbol', countdownStyle: 'tight', theme: 'auto', ttftLabel: 'on', context: 'text', cache: 'off', quota: 'dot',
+    mode: 'compact', textColor: 'fixed', quotaMark: 'symbol', countdownStyle: 'tight', theme: 'auto', ttftLabel: 'on', quotaMarkSpace: 'off', context: 'text', cache: 'off', quota: 'dot',
     thresholds: DEFAULT_SETTINGS.thresholds,
     show: { ...MODES.compact, cache: true },
   });
