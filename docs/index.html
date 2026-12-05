@@ -932,7 +932,7 @@ const WEB_DEFAULT_THRESHOLDS = { ...DEFAULT_THRESHOLDS, cacheAmber: 3, cacheRed:
 function defaultWebState() {
   return {
     textColor: 'faint',
-    quotaMark: 'emoji',
+    quotaMark: 'symbol',
     countdownStyle: 'tight',
     ttftLabel: 'on',
     context: 'text',
@@ -960,7 +960,7 @@ const atomRow = row => ({ left: row.left.flatMap(it => atomsOf(it)), right: row.
 function previewSettings() {
   return {
     textColor: state.textColor,
-    quotaMark: state.quotaMark === 'none' ? 'emoji' : state.quotaMark,
+    quotaMark: state.quotaMark === 'none' ? 'symbol' : state.quotaMark,
     countdownStyle: state.countdownStyle,
     ttftLabel: state.ttftLabel,
     context: state.context, cache: state.cache, quota: state.quota,
@@ -1210,7 +1210,7 @@ function renderEditorSettingsHtml(g) {
   } else if (kind === 'quota') {
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaAlert)}</span>${pills('quota', [['dot', t.optDot], ['text', t.optText], ['off', t.optOff]])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaThresh)}</span>${thresh('quotaAmber', 'quotaRed', t.unitLeft)}</div>`);
-    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['emoji', '🕔 📅'], ['zh', '伍周'], ['zhSpaced', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
+    rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.quotaMarkLabel)}</span>${pills('quotaMark', [['symbol', '◷ ▦'], ['zh', '伍周'], ['zhSpaced', '伍 周'], ['en', '5h wk'], ['none', t.optNone]])}</div>`);
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.countdownLabel)}</span>${pills('countdownStyle', [['tight', '4h13m'], ['spaced', '4h 13m'], ['zhTight', '4时13分'], ['zhSpaced', '4时 13分']])}</div>`);
   } else if (kind === 'ttft') {
     rows.push(`<div class="vm-row"><span class="vm-label">${esc(t.ttftLabelLabel)}</span>${pills('ttftLabel', [['on', 'TTFT 1.2s'], ['off', '1.2s']])}</div>`);
@@ -1438,11 +1438,11 @@ function layoutSpec(layout, quotaMark = state.quotaMark) {
 
 // Which of the 6 preset layouts (3 presets x 1/2 rows) the current layout is, if any.
 function presetMatch() {
-  const cur = layoutSpec(state.layout, 'emoji');
+  const cur = layoutSpec(state.layout, 'symbol');
   const actual = layoutSpec(state.layout);
   for (const name of Object.keys(PRESETS)) {
     for (const rows of [2, 1]) {
-      const presetSpec = layoutSpec(PRESETS[name].layouts[rows], 'emoji');
+      const presetSpec = layoutSpec(PRESETS[name].layouts[rows], 'symbol');
       if (presetSpec === cur) {
         return { name, rows, native: PRESETS[name].native === rows && actual === presetSpec };
       }
@@ -1454,9 +1454,9 @@ function presetMatch() {
 function matchingPreset() { return presetMatch()?.name ?? null; }
 
 function isWebDefault() {
-  return layoutSpec(state.layout) === layoutSpec(PRESETS.standard.layouts[1], 'emoji')
+  return layoutSpec(state.layout) === layoutSpec(PRESETS.standard.layouts[1], 'symbol')
     && state.textColor === 'faint'
-    && state.quotaMark === 'emoji'
+    && state.quotaMark === 'symbol'
     && state.countdownStyle === 'tight'
     && state.ttftLabel === 'on'
     && state.context === 'text'
@@ -1476,7 +1476,7 @@ function buildHelperArgs() {
     'set',
     'mode', modeName,
     'textColor', state.textColor,
-    'quotaMark', state.quotaMark === 'none' ? 'emoji' : state.quotaMark,
+    'quotaMark', state.quotaMark === 'none' ? 'symbol' : state.quotaMark,
     'countdownStyle', state.countdownStyle,
     'context', state.context,
     'cache', state.cache,
@@ -1505,7 +1505,7 @@ function buildSettingsJson() {
     quota: state.quota,
   };
   if (state.textColor !== defaultTextColor(obj.mode)) obj.textColor = state.textColor;
-  if (state.quotaMark !== 'emoji' && state.quotaMark !== 'none') obj.quotaMark = state.quotaMark;
+  if (state.quotaMark !== 'symbol' && state.quotaMark !== 'none') obj.quotaMark = state.quotaMark;
   if (state.countdownStyle !== 'tight') obj.countdownStyle = state.countdownStyle;
   if (state.ttftLabel === 'off') obj.ttftLabel = 'off';
   if (!thresholdsAreDefault()) {
@@ -1576,7 +1576,7 @@ function applySettingsObject(raw) {
       compact: [ROW_META, { left: [item('context', 'pctCap')], right: [item('quota5h'), item('quotaWeekly')] }],
       pi: [{ left: [item('tokens'), item('cacheRead'), item('cache', 'compact'), item('context', 'compact')], right: [item('quota5h'), item('quotaWeekly'), item('model')] }],
     };
-    const base = atomicLayout(CLI_BASE_LAYOUTS[mode], 'emoji');
+    const base = atomicLayout(CLI_BASE_LAYOUTS[mode], 'symbol');
     const show = src.show && typeof src.show === 'object' ? src.show : {};
     const off = id => show[id] === false
       || (show.quota === false && QUOTA_ATOMS.has(id))
@@ -1591,7 +1591,7 @@ function applySettingsObject(raw) {
     textColor: ['inherit', 'fixed', 'muted', 'faint'].includes(src.textColor) ? src.textColor : defaultTextColor(mode),
     quotaMark: hasQuotaValue && !hasQuotaIcon
       ? 'none'
-      : (Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'emoji'),
+      : (Object.hasOwn(QUOTA_MARKS, src.quotaMark ?? '') ? src.quotaMark : 'symbol'),
     countdownStyle: COUNTDOWN_STYLES.includes(src.countdownStyle) ? src.countdownStyle : 'tight',
     ttftLabel: src.ttftLabel === 'off' ? 'off' : 'on',
     context: ['text', 'off'].includes(src.context) ? src.context : 'text',

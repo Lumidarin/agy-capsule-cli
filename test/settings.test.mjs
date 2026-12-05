@@ -159,7 +159,7 @@ test('alert thresholds are set in minutes / whole percents, validated, persisted
   assert.equal('thresholds' in JSON.parse(readFileSync(path, 'utf8')), false);
 });
 
-test('quota marker switches between emoji, Chinese and letters, persists sparsely and resets', t => {
+test('quota marker switches between symbols, Chinese and letters, persists sparsely and resets', t => {
   const { dir, path } = setup(t);
   assert.equal(settingsCommand(['mode', 'pi'], dir).settings.textColor, 'faint');
   assert.equal('textColor' in JSON.parse(readFileSync(path, 'utf8')), false);
@@ -177,7 +177,7 @@ test('quota marker switches between emoji, Chinese and letters, persists sparsel
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).countdownStyle, 'spaced');
   assert.throws(() => settingsCommand(['set', 'countdownStyle', 'wide'], dir));
   assert.equal(settingsCommand(['set', 'countdown', 'zh-spaced'], dir).settings.countdownStyle, 'zhSpaced');
-  assert.equal(settingsCommand(['reset'], dir).settings.quotaMark, 'emoji');
+  assert.equal(settingsCommand(['reset'], dir).settings.quotaMark, 'symbol');
   assert.equal('countdownStyle' in JSON.parse(readFileSync(path, 'utf8')), false);
   assert.equal('quotaMark' in JSON.parse(readFileSync(path, 'utf8')), false);
 });

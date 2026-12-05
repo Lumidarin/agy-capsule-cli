@@ -79,7 +79,7 @@ export const USAGE = [
   `  enable <item...>                  Show items (${SHOW_KEYS.join(', ')})`,
   '  disable <item...>                 Hide display items',
   '  set <key> <value> [...]           Set mode, textColor (inherit|fixed|muted|faint|plain),',
-  '                                    quotaMark (emoji|zh|zhSpaced|en: 🕔📅 / 伍周 / 伍 周 / 5h wk),',
+  '                                    quotaMark (symbol|zh|zhSpaced|en: ◷▦ / 伍周 / 伍 周 / 5h wk),',
   '                                    countdownStyle (tight|spaced|zhTight|zhSpaced:',
   '                                    4h13m / 4h 13m / 4时13分 / 4时 13分),',
   '                                    theme (auto|light|dark: follow AGY/OS, or force one),',
@@ -254,7 +254,7 @@ export function settingsCommand(args = [], directory = here) {
         textColor = parsed;
       } else if (['quotamark', 'quota-mark', 'quota_mark'].includes(lowerKey)) {
         const parsed = {
-          emoji: 'emoji', icon: 'emoji',
+          symbol: 'symbol', icon: 'symbol',
           zh: 'zh', cn: 'zh', zhtight: 'zh', 'zh-tight': 'zh',
           zhspaced: 'zhSpaced', 'zh-spaced': 'zhSpaced', zh_spaced: 'zhSpaced',
           en: 'en', letter: 'en',

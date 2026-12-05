@@ -101,7 +101,7 @@ const TEXT_COLOR_MODES = Object.freeze(['inherit', 'fixed', 'muted', 'faint', 'p
 // Pi's own footer is light gray throughout, so pi mode defaults to the faint body color.
 function defaultTextColor(mode) { return mode === 'pi' ? 'faint' : 'inherit'; }
 // Markers in front of the 5h and weekly quota: [5h, weekly].
-const QUOTA_MARKS = Object.freeze({ emoji: ['🕔', '📅'], zh: ['伍', '周'], zhSpaced: ['伍', '周'], en: ['5h', 'wk'] });
+const QUOTA_MARKS = Object.freeze({ symbol: ['◷', '▦'], zh: ['伍', '周'], zhSpaced: ['伍', '周'], en: ['5h', 'wk'] });
 // Countdown look: "(4h13m)", "(4h 13m)", "(4时13分)" or "(4时 13分)".
 // Terminal palette: follow AGY / the OS ('auto'), or force one.
 const THEME_SETTINGS = Object.freeze(['auto', 'light', 'dark']);
@@ -129,7 +129,7 @@ const THRESHOLD_KEYS = Object.freeze(Object.keys(DEFAULT_THRESHOLDS));
 const DEFAULT_SETTINGS = Object.freeze({
   mode: 'standard',
   textColor: 'inherit',
-  quotaMark: 'emoji',
+  quotaMark: 'symbol',
   countdownStyle: 'tight',
   theme: 'auto',
   ttftLabel: 'on',

@@ -29,7 +29,7 @@ If the user pastes a command from the web configurator (for example `/capsule-gu
 | --- | --- |
 | `standard` (default) | Full 2-row view: Row 1 shortcuts + model, Row 2 all 12 display items on |
 | `compact` | Minimal 2-row view: hides `Ctx`, `Cache`, cache %, and quota group name; keeps context %, capacity, 5h/weekly icons, quota %, and countdowns |
-| `pi` | Single-row merged pi-agent style: `↑in ↓out RcacheRead CHhit% used%/cap` on the left, `🕔 5h (reset) 📅 weekly (reset) model · effort` on the right |
+| `pi` | Single-row merged pi-agent style: `↑in ↓out RcacheRead CHhit% used%/cap` on the left, `◷ 5h (reset) ▦ weekly (reset) model · effort` on the right |
 
 Switching presets resets `show.*` and custom `layout` overrides to that preset while preserving alert styles (`context`, `cache`, `quota`) and a custom `textColor`; a `textColor` still at the old mode's default moves to the new mode's default.
 
@@ -50,10 +50,10 @@ Every item is completely independent (no parent-gate dependencies):
 | Left | `Cache` label | `cacheLabel` | on | off |
 | Left | Cache hit (`98.4%`) | `cache` | on | off |
 | Right | Quota group (`Gemini`/`Claude`/`Argon`) | `quotaGroup` | on | off |
-| Right | 5h icon (`🕔`) | `quota5hIcon` | on | on |
+| Right | 5h icon (`◷`) | `quota5hIcon` | on | on |
 | Right | 5h quota (`96%`) | `quota5h` | on | on |
 | Right | 5h reset countdown (`(2h 26m)`) | `reset5h` | on | on |
-| Right | Weekly icon (`📅`) | `quotaWeeklyIcon` | on | on |
+| Right | Weekly icon (`▦`) | `quotaWeeklyIcon` | on | on |
 | Right | Weekly quota (`19%`) | `quotaWeekly` | on | on |
 | Right | Weekly reset countdown (`(3d 23h)`) | `resetWeekly` | on | on |
 
@@ -69,7 +69,7 @@ Applies to Row 2 body text (Row 1 shortcut/model bar stays calmly muted unless `
 
 ### 3b. Quota marker (`quotaMark`)
 
-The marker in front of the 5h and weekly quota: `emoji` (default) `🕔` / `📅`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
+The marker in front of the 5h and weekly quota: `symbol` (default) `◷` / `▦`; `zh` `伍` / `周`; `en` `5h` / `wk`. Example: `node "<helper>" set quotaMark en`.
 
 ### 3c. Countdown format (`countdownStyle`)
 
