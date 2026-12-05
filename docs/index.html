@@ -1025,7 +1025,7 @@ function renderBlockPiece(id, prevId, d, opts = { withCountdown: true, withShort
     case 'context':
       return { id, plain: d.pct, html: slot('ctx', d.pct, d.ctxColor) };
     case 'capacity':
-      return { id, plain: `(${d.capRaw})`, html: esc(`(${d.capRaw})`) };
+      return { id, plain: `(${d.capRaw})`, html: esc(`(${d.capRaw})`), attach: prevId === 'context' };
     case 'contextCompact':
       return { id, plain: `${d.pct}/${d.capRaw}`, html: `${slot('ctx', d.pct, d.ctxColor)}/${esc(d.capRaw)}` };
     case 'cacheLabel':
