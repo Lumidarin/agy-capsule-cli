@@ -378,12 +378,13 @@
   .lower-grid {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
     gap: 14px;
   }
   @media (max-width: 860px) {
     .lower-grid { grid-template-columns: minmax(0, 1fr); }
   }
+  .styles-card { align-content: start; }
   .styles-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -445,6 +446,14 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 16px 18px;
+    /* The settings card on the left sets the row height; this card never grows past it and scrolls inside. */
+    contain: size;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  @media (max-width: 860px) {
+    .output-card { contain: none; }
   }
   .output-head {
     display: flex;
@@ -459,7 +468,9 @@
     background: #1f2329;
     border-radius: 9px;
     display: flex;
-    align-items: flex-start;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
   }
   .output-box {
     flex: 1;
@@ -471,6 +482,7 @@
     white-space: pre-wrap;
     word-break: break-all;
     margin: 0;
+    overflow: auto;
   }
   .copy-icon-btn {
     position: absolute;
@@ -498,12 +510,15 @@
     border-color: rgba(74, 222, 128, 0.55);
     color: #86efac;
   }
-  .import-panel { margin-bottom: 10px; }
+  .import-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .import-panel[hidden] { display: none; }
+  .output-card.importing .code-wrap, .output-card.importing .output-hint { display: none; }
   .import-panel textarea {
     width: 100%;
-    min-height: 140px;
+    flex: 1;
+    min-height: 60px;
     box-sizing: border-box;
-    resize: vertical;
+    resize: none;
     border: 1px solid var(--border);
     border-radius: 9px;
     padding: 10px 12px;
@@ -1802,6 +1817,7 @@ document.querySelectorAll('input[data-thresh]').forEach(input => {
 document.querySelectorAll('#output-tabs [data-tab]').forEach(btn => {
   btn.addEventListener('click', () => {
     outputTab = btn.dataset.tab;
+    if (!importPanel.hidden) setImportMode(false);
     document.querySelectorAll('#output-tabs [data-tab]').forEach(b => b.classList.toggle('active', b === btn));
     syncUI();
   });
@@ -1819,12 +1835,17 @@ document.querySelectorAll('#demo-group [data-demo]').forEach(btn => {
 const importPanel = document.getElementById('import-panel');
 const importText = document.getElementById('import-text');
 const importError = document.getElementById('import-error');
-document.getElementById('import-btn').addEventListener('click', () => {
-  importPanel.hidden = !importPanel.hidden;
+// Import works like a fourth tab: it takes over the output area until applied or cancelled.
+function setImportMode(on) {
+  importPanel.hidden = !on;
   importError.textContent = '';
-  if (!importPanel.hidden) importText.focus();
-});
-document.getElementById('import-cancel').addEventListener('click', () => { importPanel.hidden = true; });
+  document.querySelector('.output-card').classList.toggle('importing', on);
+  document.getElementById('import-btn').classList.toggle('active', on);
+  document.querySelectorAll('#output-tabs [data-tab]').forEach(b => b.classList.toggle('active', !on && b.dataset.tab === outputTab));
+  if (on) importText.focus();
+}
+document.getElementById('import-btn').addEventListener('click', () => setImportMode(importPanel.hidden));
+document.getElementById('import-cancel').addEventListener('click', () => setImportMode(false));
 document.getElementById('import-apply').addEventListener('click', () => {
   const t = I18N[lang];
   let parsed;
@@ -1835,8 +1856,8 @@ document.getElementById('import-apply').addEventListener('click', () => {
     importError.textContent = e.message === 'shape' || e.message === 'layout' ? t.importBadShape : t.importBadBlock + e.message;
     return;
   }
-  importPanel.hidden = true;
   importText.value = '';
+  setImportMode(false);
   syncUI();
 });
 document.getElementById('reset-btn').addEventListener('click', () => {
