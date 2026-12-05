@@ -36,7 +36,7 @@ Switching presets resets `show.*` and custom `layout` overrides to that preset w
 ### 1b. Custom ordered block layout (`layout`)
 
 You can customize block order and choose 1-row (merged) or 2-row layouts via `layout <left|right[;left|right]>` or `set layout <spec>` (use `layout default` to clear). Available blocks:
-`shortcuts`, `model`, `effort`, `tokensIn`, `tokensOut`, `cacheRead`, `contextLabel`, `context`, `capacity`, `contextCompact`, `cacheLabel`, `cache`, `cacheCompact`, `quotaGroup`, `quota5hIcon`, `quota5h`, `reset5h`, `quotaWeeklyIcon`, `quotaWeekly`, `resetWeekly`.
+`shortcuts`, `model`, `effort`, `tokensIn`, `tokensOut`, `cacheRead`, `ttft`, `duration`, `tps`, `contextLabel`, `context`, `capacity`, `contextCompact`, `cacheLabel`, `cache`, `cacheCompact`, `quotaGroup`, `quota5hIcon`, `quota5h`, `reset5h`, `quotaWeeklyIcon`, `quotaWeekly`, `resetWeekly`.
 
 ### 2. Flat per-item visibility (`show.*`, 12 independent switches)
 

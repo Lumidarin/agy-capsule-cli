@@ -720,6 +720,8 @@ const GROUPS = {
   model:       { side: 'right', row: 0, zh: '模型', en: 'Model', variants: { full: ['model', 'effort'], name: ['model'] } },
   tokens:      { side: 'left',  row: 1, zh: 'Token 用量', en: 'Tokens', variants: { both: ['tokensIn', 'tokensOut'], in: ['tokensIn'], out: ['tokensOut'] } },
   cacheRead:   { side: 'left',  row: 1, zh: '缓存读取', en: 'Cache Read', variants: { _: ['cacheRead'] } },
+  ttft:        { side: 'left',  row: 1, zh: '首字延迟', en: 'TTFT', variants: { ttft: ['ttft'], total: ['duration'], both: ['ttft', 'duration'] } },
+  tps:         { side: 'left',  row: 1, zh: '生成速度', en: 'Speed', variants: { _: ['tps'] } },
   context:     { side: 'left',  row: 1, zh: '上下文', en: 'Context', variants: {
     full: ['contextLabel', 'context', 'capacity'], pctCap: ['context', 'capacity'], labelPct: ['contextLabel', 'context'],
     pct: ['context'], compact: ['contextCompact'] } },
@@ -950,6 +952,8 @@ function usedGroupSet() { return new Set(layoutItems().map(it => it.g)); }
 function findItem(g) { return layoutItems().find(it => it.g === g) || null; }
 // Demo clock: countdowns use reset_in_seconds, so the date itself never shows.
 const DEMO_NOW = Date.UTC(2026, 0, 1);
+// Latest request in the demo: 1.2s to the first token, 10.4s in all, 48.6 tokens/s.
+const DEMO_REQUEST = { ttft: 1.2, duration: 10.4, tps: 48.6 };
 const atomRow = row => ({ left: row.left.flatMap(it => atomsOf(it)), right: row.right.flatMap(it => atomsOf(it)) });
 
 function previewSettings() {
@@ -977,7 +981,7 @@ function scenarioData(sc, theme) {
   }
   const ageSec = scenarioKey === 'yellow' ? t.cacheAmber * 60 : scenarioKey === 'red' ? t.cacheRed * 60 : sc.ageSec;
   const frame = R.prepareFrame(p, {
-    now: DEMO_NOW, lastResponseAtMs: DEMO_NOW - ageSec * 1000, sessionCacheReadTokens: sc.sessionCacheRead,
+    now: DEMO_NOW, lastResponseAtMs: DEMO_NOW - ageSec * 1000, sessionCacheReadTokens: sc.sessionCacheRead, lastRequest: DEMO_REQUEST,
     settings: previewSettings(), layout: state.layout.map(atomRow),
   });
   return { frame, theme };

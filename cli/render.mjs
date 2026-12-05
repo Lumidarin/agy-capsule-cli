@@ -52,6 +52,9 @@ export const BLOCK_KEYS = Object.freeze([
   'tokensIn',
   'tokensOut',
   'cacheRead',
+  'ttft',
+  'duration',
+  'tps',
   'contextLabel',
   'context',
   'capacity',
@@ -331,6 +334,16 @@ export function formatCompactTokens(value) {
   return `${(n / 1000000).toFixed(1)}M`;
 }
 
+// 0.8s / 12s / 1m05s
+export function formatSeconds(value) {
+  const s = number(value);
+  if (s === null) return '--';
+  if (s < 10) return `${s.toFixed(1)}s`;
+  if (s < 59.5) return `${Math.round(s)}s`;
+  const total = Math.round(s);
+  return `${Math.floor(total / 60)}m${String(total % 60).padStart(2, '0')}s`;
+}
+
 export function resetText(bucket, now) {
   const timestamp = typeof bucket.reset_time === 'string' ? Date.parse(bucket.reset_time) : NaN;
   const seconds = Number.isFinite(timestamp) ? (timestamp - now) / 1000 : number(bucket.reset_in_seconds);
@@ -429,14 +442,14 @@ function layoutShowFlags(layout) {
 // Optional pieces a row gives up when it runs out of room, least important first.
 export const FIT_DROP_ORDER = Object.freeze([
   'withShortcuts', 'withQuotaGroup', 'withCountdown', 'withCapacity',
-  'withCacheRead', 'withTokens', 'withCache',
+  'withCacheRead', 'withSpeed', 'withTokens', 'withCache',
   'withQuotaIcon', 'withQuotaDot', 'withQuotaValue', 'withEffort',
 ]);
 export const FULL_OPTS = Object.freeze(Object.fromEntries(FIT_DROP_ORDER.map(key => [key, true])));
 
 // Everything one refresh needs, computed once. Returns null when the statusline
 // should stay empty (signing in, or the payload is missing data the layout needs).
-export function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, layout = null } = {}) {
+export function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs = null, sessionCacheReadTokens = null, lastRequest = null, settings = DEFAULT_SETTINGS, layout = null } = {}) {
   const prefs = normalizeSettings(settings);
   const rows = layout || effectiveLayout(prefs);
   const p = payload && typeof payload === 'object' ? payload : {};
@@ -473,6 +486,10 @@ export function prepareFrame(payload = {}, { now = Date.now(), lastResponseAtMs 
     totalIn: number(context.total_input_tokens),
     totalOut: number(context.total_output_tokens),
     effortText: label(p.model?.effort),
+    // Latest finished model request: time to first token, whole request time (s) and output speed.
+    ttft: number(lastRequest?.ttft),
+    duration: number(lastRequest?.duration),
+    tps: number(lastRequest?.tps),
     cacheTone: cacheToneFor(age, prefs.thresholds),
     ctxAlert: prefs.context === 'text' && ctxTone !== 'neutral' ? ctxTone : null,
     qDotTone: quotaTone(p, layoutShowFlags(rows), prefs.thresholds),
@@ -521,6 +538,18 @@ function renderAtom(f, id, prevId, opts) {
       if (!opts.withCacheRead || f.cacheReadVal === null) return null;
       if (f.cacheReadVal === 0 && !f.totalIn && !f.totalOut) return null;
       return piece(id, `R${formatCompactTokens(f.cacheReadVal)}`);
+    case 'ttft':
+      if (!opts.withSpeed || f.ttft === null) return null;
+      return piece(id, `TTFT ${formatSeconds(f.ttft)}`);
+    case 'duration':
+      if (!opts.withSpeed || f.duration === null) return null;
+      // Right after TTFT it reads "TTFT 1.2s/10.4s".
+      return prevId === 'ttft'
+        ? piece(id, `/${formatSeconds(f.duration)}`, null, true)
+        : piece(id, `Total ${formatSeconds(f.duration)}`);
+    case 'tps':
+      if (!opts.withSpeed || f.tps === null) return null;
+      return piece(id, `${f.tps < 10 ? f.tps.toFixed(1) : Math.round(f.tps)} tok/s`);
     case 'contextLabel':
       return piece(id, 'Ctx');
     case 'context':
@@ -665,8 +694,8 @@ export const isMetaRow = row => {
   return ids.length > 0 && ids.every(id => META_BLOCKS.has(id));
 };
 
-export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light', layout = null } = {}) {
-  const f = prepareFrame(payload, { now, lastResponseAtMs, sessionCacheReadTokens, settings, layout });
+export function renderLayoutRows(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, lastRequest = null, settings = DEFAULT_SETTINGS, theme = 'light', layout = null } = {}) {
+  const f = prepareFrame(payload, { now, lastResponseAtMs, sessionCacheReadTokens, lastRequest, settings, layout });
   if (!f) return [];
   const useColor = color && f.prefs.textColor !== 'plain';
   const baseTone = { fixed: 'body', muted: 'muted', faint: 'faint' }[f.prefs.textColor] ?? null;
@@ -692,7 +721,7 @@ export function renderLayoutRows(payload = {}, { now = Date.now(), color = false
 }
 
 
-export function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
-  const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, settings, theme });
+export function renderOutput(payload = {}, { now = Date.now(), color = false, lastResponseAtMs = null, sessionCacheReadTokens = null, lastRequest = null, settings = DEFAULT_SETTINGS, theme = 'light' } = {}) {
+  const rows = renderLayoutRows(payload, { now, color, lastResponseAtMs, sessionCacheReadTokens, lastRequest, settings, theme });
   return rows.length ? rows.join('\n') + '\n' : '';
 }

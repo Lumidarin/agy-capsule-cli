@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   renderStatusline, renderOutput, formatCountdown, renderLayoutRows, resetText, renderModelLine, responseCompletedAt, readLastResponseAt,
-  DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth, THEME_TTL_MS, sessionCacheRead,
+  DEFAULT_SETTINGS, MODES, LAYOUT_PRESETS, normalizeSettings, readSettings, PALETTES, readTheme, displayWidth, THEME_TTL_MS, sessionCacheRead, lastRequestTiming, formatSeconds,
   shortModelName, formatCompactTokens, parseLayoutSpec, formatLayoutSpec,
 } from '../cli/statusline.mjs';
 import { configure } from '../cli/install.mjs';
@@ -722,4 +722,52 @@ test('the web configurator renders with docs/render.js built from cli/render.mjs
   new Function('window', docs)(sandbox.window);
   assert.equal(typeof sandbox.window.CapsuleRender.fitRow, 'function');
   assert.equal(typeof sandbox.window.CapsuleRender.prepareFrame, 'function');
+});
+
+test('speed blocks: TTFT, total time and tok/s come from the newest finished request; unfinished or failed rows are skipped', async t => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const varint = n => { const out = []; do { let b = n & 127; n = Math.floor(n / 128); if (n) b |= 128; out.push(b); } while (n); return out; };
+  const msg = (num, bytes) => [...varint((num << 3) | 2), ...varint(bytes.length), ...bytes];
+  const int = (num, n) => [...varint(num << 3), ...varint(n)];
+  const duration = (s, nanos) => [...(s ? int(1, s) : []), ...(nanos ? int(2, nanos) : [])];
+  // gen_metadata row: chat_model (1) { usage (4) { output (3) }, ttft (11), streaming (12) }
+  const row = ({ output, ttft, streaming }) => Buffer.from(msg(1, [
+    ...(output !== undefined ? msg(4, int(3, output)) : []),
+    ...(ttft ? msg(11, duration(...ttft)) : []),
+    ...(streaming ? msg(12, duration(...streaming)) : []),
+  ]));
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  assert.equal(lastRequestTiming(db), null);
+  db.exec('CREATE TABLE gen_metadata (data BLOB)');
+  const insert = db.prepare('INSERT INTO gen_metadata (data) VALUES (?)');
+  assert.equal(lastRequestTiming(db), null);
+  // 0.8s to first token + 9.2s streaming, 500 tokens -> 50 tok/s
+  insert.run(row({ output: 500, ttft: [0, 800000000], streaming: [9, 200000000] }));
+  // Newer rows: still streaming (no timings), a failed attempt (no output), garbage
+  insert.run(row({ output: 120 }));
+  insert.run(row({ output: 0, ttft: [1, 0], streaming: [1, 0] }));
+  insert.run(Buffer.from([0xff, 0xff]));
+  const timing = lastRequestTiming(db);
+  assert.ok(Math.abs(timing.ttft - 0.8) < 1e-9);
+  assert.ok(Math.abs(timing.tps - 50) < 1e-9);
+  assert.ok(Math.abs(timing.duration - 10) < 1e-9);
+
+  const p = { model: { id: 'gemini-x', display_name: 'Gemini 4 Neon', effort: 'medium' },
+    context_window: { used_percentage: 2, context_window_size: 1000000 }, terminal_width: 100 };
+  const layout = [{ left: ['ttft', 'tps', 'context'], right: ['model', 'effort'] }];
+  assert.match(renderLayoutRows(p, { lastRequest: timing, layout })[0], /^TTFT 0\.8s 50 tok\/s 2\.0% /);
+  assert.match(renderLayoutRows(p, { lastRequest: { ttft: 12.4, tps: 7.25 }, layout })[0], /^TTFT 12s 7\.3 tok\/s /);
+  // TTFT block styles: TTFT only, total only, or both glued as "TTFT 0.8s/10s".
+  const one = ids => renderLayoutRows(p, { lastRequest: timing, layout: [{ left: ids, right: [] }] })[0];
+  assert.equal(one(['ttft', 'duration', 'tps']), 'TTFT 0.8s/10s 50 tok/s');
+  assert.equal(one(['duration']), 'Total 10s');
+  assert.equal(one(['ttft']), 'TTFT 0.8s');
+  // No finished request yet: the blocks stay out instead of showing placeholders.
+  assert.match(renderLayoutRows(p, { lastRequest: null, layout })[0], /^2\.0% /);
+  // Narrow terminals drop the speed blocks before the model name or quota.
+  assert.doesNotMatch(renderLayoutRows({ ...p, terminal_width: 34 }, { lastRequest: timing, layout })[0], /TTFT|tok\/s/);
+  assert.equal(formatSeconds(0.04), '0.0s');
+  assert.equal(formatSeconds(75), '1m15s');
+  assert.deepEqual(parseLayoutSpec('ttft,tps|model'), [{ left: ['ttft', 'tps'], right: ['model'] }]);
 });

@@ -188,17 +188,46 @@ export function sessionCacheRead(db, id, cacheDir = null, now = Date.now()) {
   return entry.saw ? entry.sum : null;
 }
 
-export async function readConversationStats(payload, home = homedir(), { needLastResponseAt = true, needCacheRead = false, cacheDir = null } = {}) {
+// Timing of the newest finished model request, from its gen_metadata row:
+// chat_model (1) -> time_to_first_token (11) + streaming_duration (12), each a
+// Duration {seconds 1, nanos 2}, and usage (4).output_tokens (3). Field numbers
+// match the desktop agy-capsule sidecar, which reads the same rows.
+export function lastRequestTiming(db) {
+  const hasTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'gen_metadata'").get();
+  if (!hasTable) return null;
+  // A still-streaming or failed request has no timings yet; look a few rows back.
+  for (const row of db.prepare('SELECT data FROM gen_metadata ORDER BY rowid DESC LIMIT 20').all()) {
+    try {
+      const chat = pbField(row.data, 1);
+      if (!Buffer.isBuffer(chat)) continue;
+      const seconds = field => {
+        const d = pbField(chat, field);
+        if (!Buffer.isBuffer(d)) return null;
+        return (number(pbField(d, 1)) ?? 0) + (number(pbField(d, 2)) ?? 0) / 1e9;
+      };
+      const ttft = seconds(11);
+      const streaming = seconds(12);
+      const usage = pbField(chat, 4);
+      const output = Buffer.isBuffer(usage) ? number(pbField(usage, 3)) : null;
+      if (ttft === null || streaming === null || !output || ttft + streaming <= 0) continue;
+      return { ttft, duration: ttft + streaming, tps: output / (ttft + streaming) };
+    } catch { /* ignore malformed row */ }
+  }
+  return null;
+}
+
+export async function readConversationStats(payload, home = homedir(), { needLastResponseAt = true, needCacheRead = false, needSpeed = false, cacheDir = null } = {}) {
   const id = payload?.conversation_id || payload?.session_id;
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id || '')) {
-    return { lastResponseAtMs: null, sessionCacheReadTokens: null };
+    return { lastResponseAtMs: null, sessionCacheReadTokens: null, lastRequest: null };
   }
-  if (!needLastResponseAt && !needCacheRead) {
-    return { lastResponseAtMs: null, sessionCacheReadTokens: null };
+  if (!needLastResponseAt && !needCacheRead && !needSpeed) {
+    return { lastResponseAtMs: null, sessionCacheReadTokens: null, lastRequest: null };
   }
   let db;
   let lastResponseAtMs = null;
   let sessionCacheReadTokens = null;
+  let lastRequest = null;
   try {
     const { DatabaseSync } = await import('node:sqlite');
     db = new DatabaseSync(join(home, '.gemini', 'antigravity-cli', 'conversations', `${id}.db`), { readOnly: true });
@@ -207,9 +236,10 @@ export async function readConversationStats(payload, home = homedir(), { needLas
       lastResponseAtMs = row ? responseCompletedAt(row.metadata) : null;
     }
     if (needCacheRead) sessionCacheReadTokens = sessionCacheRead(db, id.toLowerCase(), cacheDir);
+    if (needSpeed) lastRequest = lastRequestTiming(db);
   } catch { /* ignore sqlite read errors */ }
   finally { db?.close(); }
-  return { lastResponseAtMs, sessionCacheReadTokens };
+  return { lastResponseAtMs, sessionCacheReadTokens, lastRequest };
 }
 
 export async function readLastResponseAt(payload, home = homedir()) {
@@ -229,8 +259,9 @@ export async function main() {
     const hasCacheBlock = [...CACHE_BLOCKS].some(id => allBlocks.has(id));
     const needLastResponseAt = hasCacheBlock && color && settings.cache !== 'off';
     const needCacheRead = allBlocks.has('cacheRead');
-    const { lastResponseAtMs, sessionCacheReadTokens } = await readConversationStats(payload, homedir(), { needLastResponseAt, needCacheRead, cacheDir: CACHE_DIR });
-    process.stdout.write(renderOutput(payload, { color, lastResponseAtMs, sessionCacheReadTokens, settings, theme }));
+    const needSpeed = allBlocks.has('ttft') || allBlocks.has('tps');
+    const { lastResponseAtMs, sessionCacheReadTokens, lastRequest } = await readConversationStats(payload, homedir(), { needLastResponseAt, needCacheRead, needSpeed, cacheDir: CACHE_DIR });
+    process.stdout.write(renderOutput(payload, { color, lastResponseAtMs, sessionCacheReadTokens, lastRequest, settings, theme }));
   } catch {
     // A missing or malformed update should not disable the CLI's statusline.
     const fallback = fallbackStatusline(settings);
